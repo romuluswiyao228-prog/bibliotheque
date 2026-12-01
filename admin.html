@@ -500,6 +500,26 @@
       </section>
 
     </main>
+
+    <!-- Navigation mobile admin : barre fixe en bas d'écran -->
+    <nav class="mobile-bottom-nav admin-bottom-nav" id="adminMobileNav" aria-label="Navigation admin mobile">
+      <button class="m-nav-btn active" data-view="dashboard" type="button"><span class="m-nav-ico">⌂</span>Accueil</button>
+      <button class="m-nav-btn" data-view="add-book" type="button"><span class="m-nav-ico">➕</span>Ajouter</button>
+      <button class="m-nav-btn" data-view="content-editor" type="button"><span class="m-nav-ico">📝</span>Textes</button>
+      <button class="m-nav-btn" data-view="manage-books" type="button"><span class="m-nav-ico">📚</span>Livres</button>
+      <button class="m-nav-btn m-nav-more" id="adminMoreBtn" type="button" aria-expanded="false" aria-controls="adminMoreSheet"><span class="m-nav-ico">•••</span>Plus</button>
+    </nav>
+
+    <!-- Feuille « Plus » admin -->
+    <div class="mobile-more-sheet" id="adminMoreSheet" hidden>
+      <div class="mobile-more-backdrop" data-more-close></div>
+      <div class="mobile-more-panel" role="menu">
+        <button class="mobile-more-item" data-nav="users" type="button">👥 Utilisateurs Cloud</button>
+        <button class="mobile-more-item" data-nav="database" type="button">☁️ Base de données Supabase</button>
+        <button class="mobile-more-item" data-nav="import-export" type="button">📥 Import / Export</button>
+        <a class="mobile-more-item" href="index.html">🌐 Voir le site public</a>
+      </div>
+    </div>
   </div>
 
   <!-- ============ MODALE RÉSOLUTION DE DOUBLONS ============ -->

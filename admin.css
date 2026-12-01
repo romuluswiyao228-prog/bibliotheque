@@ -97,12 +97,12 @@
   text-decoration: none;
   font-size: 13px;
   transition: color 0.15s;
-}
+}@media (hover: hover) {
 
 .admin-lock-footer a:hover {
   color: #E4C08D;
   text-decoration: underline;
-}
+}}
 
 /* =========================================================================
    APPLICATION ADMIN PRINCIPALE
@@ -202,14 +202,14 @@
   text-align: left;
   cursor: pointer;
   transition: all 0.15s ease;
-}
+}@media (hover: hover) {
 
 .admin-action-card:hover {
   background: #FFF;
   border-color: var(--color-accent, #B8874A);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(31,58,52,0.08);
-}
+}}
 
 .admin-action-card .action-icon {
   font-size: 24px;
@@ -330,14 +330,14 @@
   padding: 12px;
   cursor: pointer;
   transition: all 0.15s ease;
-}
+}@media (hover: hover) {
 
 .admin-book-item:hover {
   border-color: var(--color-accent, #B8874A);
   background: #FFF;
   transform: translateY(-2px);
   box-shadow: 0 4px 14px rgba(31,58,52,0.08);
-}
+}}
 
 .admin-book-item.has-content {
   border-left: 4px solid var(--color-success, #3E7D51);
@@ -518,11 +518,11 @@
   font-size: 14px;
   padding: 2px 8px;
   border-radius: 4px;
-}
+}@media (hover: hover) {
 
 .admin-chapter-del:hover {
   background: #F4E2E0;
-}
+}}
 
 .admin-chapter-body textarea {
   width: 100%;
@@ -614,11 +614,11 @@
   gap: 8px;
   transition: color 0.15s ease, border-color 0.15s ease;
   white-space: nowrap;
-}
+}@media (hover: hover) {
 
 .add-book-tab-btn:hover {
   color: var(--color-primary, #1F3A34);
-}
+}}
 
 .add-book-tab-btn.active {
   color: var(--color-primary, #1F3A34);
@@ -687,13 +687,13 @@
   cursor: pointer;
   transition: border-color 0.2s ease, background 0.2s ease;
   position: relative;
-}
+}@media (hover: hover) {
 
 .csv-drop-zone:hover,
 .csv-drop-zone.dragover {
   border-color: var(--color-accent, #B8874A);
   background: #FBF5EC;
-}
+}}
 
 .csv-drop-icon {
   font-size: 40px;
@@ -903,9 +903,9 @@
   cursor: pointer;
   transition: background 0.15s;
   white-space: nowrap;
-}
+}@media (hover: hover) {
 
-.isbn-search-btn:hover { background: #2E5148; }
+.isbn-search-btn:hover { background: #2E5148; }}
 
 .isbn-multi-row {
   display: flex;
@@ -947,12 +947,12 @@
   border: 1px solid var(--color-border, #E6DFCC);
   border-radius: 10px;
   transition: border-color 0.15s, box-shadow 0.15s;
-}
+}@media (hover: hover) {
 
 .isbn-result-card:hover {
   border-color: var(--color-accent, #B8874A);
   box-shadow: 0 2px 8px rgba(184,135,74,0.1);
-}
+}}
 
 .isbn-result-cover {
   width: 48px;
@@ -1141,9 +1141,9 @@
   font-weight: 700;
   cursor: pointer;
   transition: background 0.15s;
-}
+}@media (hover: hover) {
 
-.btn-dup-update:hover { background: #2E5148; }
+.btn-dup-update:hover { background: #2E5148; }}
 
 .btn-dup-new {
   background: transparent;
@@ -1155,12 +1155,12 @@
   font-weight: 600;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
-}
+}@media (hover: hover) {
 
 .btn-dup-new:hover {
   border-color: var(--color-primary, #1F3A34);
   background: var(--color-surface-alt, #FBF8F1);
-}
+}}
 
 .btn-dup-cancel {
   background: transparent;
@@ -1202,12 +1202,12 @@
   background: var(--color-surface-alt, #FBF8F1);
   cursor: pointer;
   transition: border-color 0.2s ease, background 0.2s ease;
-}
+}@media (hover: hover) {
 .admin-pdf-drop-zone:hover,
 .admin-pdf-drop-zone.drag-over {
   border-color: var(--color-accent, #B8874A);
   background: #FBF5EC;
-}
+}}
 .pdf-drop-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.8; }
 .pdf-drop-text strong { display: block; font-size: 15px; color: var(--color-primary-dark, #142722); margin-bottom: 5px; }
 .pdf-drop-text span { font-size: 13px; color: var(--color-text-muted, #746B5C); display: block; margin-bottom: 8px; }
@@ -1229,11 +1229,11 @@
 .admin-pdf-drop-zone {
   border-style: dashed;
   transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
-}
+}@media (hover: hover) {
 .admin-pdf-drop-zone:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(31, 58, 52, 0.08);
-}
+}}
 .admin-pdf-drop-zone.drag-over {
   border-color: var(--color-accent, #B8874A);
   background: #FBF5EC;
@@ -1242,11 +1242,11 @@
 }
 .pdf-drop-icon {
   transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
-}
+}@media (hover: hover) {
 .admin-pdf-drop-zone:hover .pdf-drop-icon,
 .admin-pdf-drop-zone.drag-over .pdf-drop-icon {
   transform: translateY(-6px) scale(1.08);
-}
+}}
 
 /* Cartes de progression par fichier PDF */
 .pdf-batch-cards {
@@ -1316,8 +1316,8 @@
 @keyframes rowLeave {
   to { opacity: 0; transform: translateX(24px); }
 }
-.book-table tbody tr img { transition: transform 0.25s ease; }
-.book-table tbody tr:hover img { transform: scale(1.12); }
+.book-table tbody tr img { transition: transform 0.25s ease; }@media (hover: hover) {
+.book-table tbody tr:hover img { transform: scale(1.12); }}
 
 /* Liste des livres (éditeur de contenus) : cascade */
 .admin-book-item {
@@ -1374,3 +1374,99 @@
   .pdf-batch-card.is-done .pdf-batch-card-state,
   .pdf-batch-card.is-error .pdf-batch-card-state { animation: none !important; }
 }
+
+/* =========================================================================
+   MOBILE ADMIN — ≤ 768 px : une colonne, cibles tactiles, bottom sheets
+   ========================================================================= */
+@media (max-width: 768px) {
+  /* --- Anti-débordement --- */
+  .admin-body, .admin-app { overflow-x: hidden; }
+
+  /* --- Écran de verrouillage --- */
+  .admin-lock-box { padding: 28px 20px; }
+  .admin-lock-box .field input { font-size: 16px; }
+
+  /* --- Champs : 16 px minimum (anti-zoom iOS), y compris modales --- */
+  .admin-app input, .admin-app select, .admin-app textarea { font-size: 16px; }
+  .modal-overlay input, .modal-overlay select, .modal-overlay textarea { font-size: 16px; }
+
+  /* --- En-tête & topbar --- */
+  .topbar-title h1 { font-size: clamp(19px, 6vw, 24px); }
+  .admin-header-status { font-size: 12px; padding: 6px 10px; }
+
+  /* --- Dashboard --- */
+  .admin-dashboard-grid { grid-template-columns: 1fr; gap: 14px; }
+  .admin-action-card { min-height: 56px; }
+
+  /* --- Onglets d'ajout : cibles larges, libellés courts --- */
+  .add-book-tabs-nav { margin-bottom: 16px; }
+  .add-book-tab-btn { min-height: 48px; padding: 10px 14px; font-size: 13px; }
+
+  /* --- Zones d'import PDF / CSV : bouton bien visible, zone compacte --- */
+  .admin-pdf-drop-zone, .csv-drop-zone { padding: 26px 16px; }
+  .admin-pdf-drop-zone .btn, .csv-drop-zone .btn {
+    min-height: 48px; font-size: 15px; padding: 12px 22px;
+  }
+  .csv-option-check { min-height: 44px; }
+
+  /* --- Formulaires : une colonne --- */
+  .add-manual-grid { grid-template-columns: 1fr; }
+  .isbn-search-bar { flex-direction: column; align-items: stretch; }
+  .isbn-search-bar input, .isbn-search-btn { width: 100%; min-width: 0; }
+  .isbn-search-btn { min-height: 48px; }
+  .isbn-multi-input { min-width: 0; width: 100%; }
+  .field-isbn-row { flex-direction: column; align-items: stretch; }
+  .csv-template-btn-row { flex-direction: column; align-items: flex-start; }
+
+  /* --- Listes et grilles admin --- */
+  .admin-books-list { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .admin-book-item { padding: 10px; }
+  .admin-import-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .admin-import-card { padding: 16px 14px; gap: 8px; }
+  .admin-import-icon { font-size: 26px; }
+
+  /* --- Éditeur de chapitres --- */
+  .admin-editor-header { flex-direction: column; align-items: stretch; gap: 12px; }
+  .admin-editor-actions { width: 100%; }
+  .admin-editor-actions .btn { flex: 1; }
+  .admin-editor-toolbar { gap: 8px; }
+  .admin-editor-hint { margin-left: 0; width: 100%; }
+  .admin-chapter-block-head { flex-wrap: wrap; }
+  .admin-chapter-title-input { min-width: 120px; }
+  .admin-chapter-del { min-width: 44px; min-height: 44px; font-size: 16px; }
+  .admin-chapter-body textarea { font-size: 16px; }
+
+  /* --- Panneaux : en-têtes empilés, barres d'outils pleine largeur --- */
+  .panel { padding: 16px; }
+  .panel-head-row { flex-direction: column; align-items: stretch; }
+  .toolbar { width: 100%; }
+  .toolbar input[type="search"] { flex: 1 1 100%; min-width: 0; width: 100%; }
+  .toolbar .btn { flex: 1; min-height: 44px; }
+  .field-head-row { flex-direction: column; align-items: stretch; gap: 8px; }
+  .field-head-actions { width: 100%; }
+  .field-head-actions .btn { flex: 1; }
+
+  /* --- Modale doublons : bottom sheet + tableau scrollable --- */
+  .duplicate-modal-overlay { place-items: end center; padding: 0; }
+  .duplicate-modal {
+    max-width: 100%;
+    max-height: 88dvh;
+    overflow-y: auto;
+    border-radius: 18px 18px 0 0;
+  }
+  .duplicate-modal-body { overflow-x: auto; padding: 16px; }
+  .btn-dup-update, .btn-dup-new { min-height: 48px; }
+
+  /* --- Toasts au-dessus de la nav basse --- */
+  .toast-container {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    right: 12px; left: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .admin-import-grid { grid-template-columns: 1fr; }
+  .admin-books-list { grid-template-columns: 1fr; }
+}
+
+.admin-bottom-nav { grid-template-columns: repeat(5, 1fr); }

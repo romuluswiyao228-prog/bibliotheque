@@ -477,7 +477,7 @@ function switchView(viewName) {
   const targetView = document.getElementById("view-" + viewName);
   if (targetView) targetView.classList.add("active");
 
-  document.querySelectorAll(".nav-btn").forEach(btn => {
+  document.querySelectorAll(".nav-btn, .m-nav-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.view === viewName);
   });
 
@@ -511,6 +511,67 @@ document.getElementById("mainNav").addEventListener("click", (e) => {
   if (!btn) return;
   switchView(btn.dataset.view);
 });
+
+// ---------- Navigation mobile : barre basse + feuille « Plus » ----------
+const mobileBottomNav = document.getElementById("mobileBottomNav");
+const mobileMoreSheet = document.getElementById("mobileMoreSheet");
+const mobileMoreBtn = document.getElementById("mobileMoreBtn");
+
+function closeMoreSheet() {
+  if (!mobileMoreSheet || mobileMoreSheet.hidden) return;
+  mobileMoreSheet.hidden = true;
+  if (mobileMoreBtn) mobileMoreBtn.setAttribute("aria-expanded", "false");
+}
+
+if (mobileBottomNav) {
+  mobileBottomNav.addEventListener("click", (e) => {
+    if (e.target.closest("#mobileMoreBtn")) {
+      const open = mobileMoreSheet.hidden;
+      mobileMoreSheet.hidden = !open;
+      mobileMoreBtn.setAttribute("aria-expanded", String(open));
+      return;
+    }
+    const btn = e.target.closest(".m-nav-btn[data-view]");
+    if (!btn) return;
+    closeMoreSheet();
+    switchView(btn.dataset.view);
+  });
+}
+if (mobileMoreSheet) {
+  mobileMoreSheet.addEventListener("click", (e) => {
+    if (e.target.closest("[data-more-close]")) { closeMoreSheet(); return; }
+    const item = e.target.closest(".mobile-more-item[data-view]");
+    if (item) { closeMoreSheet(); switchView(item.dataset.view); }
+  });
+}
+document.addEventListener("click", (e) => {
+  if (mobileMoreSheet && !mobileMoreSheet.hidden &&
+      !e.target.closest("#mobileMoreSheet") && !e.target.closest("#mobileMoreBtn")) {
+    closeMoreSheet();
+  }
+});
+
+// ---------- Topbar : recherche repliable ----------
+const topbarSearchToggle = document.getElementById("topbarSearchToggle");
+const topbarSearchInput = document.getElementById("topbarSearchInput");
+if (topbarSearchToggle && topbarSearchInput) {
+  topbarSearchToggle.addEventListener("click", () => {
+    const open = topbarSearchInput.hidden;
+    topbarSearchInput.hidden = !open;
+    topbarSearchToggle.setAttribute("aria-expanded", String(open));
+    if (open) topbarSearchInput.focus();
+  });
+  topbarSearchInput.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    const q = topbarSearchInput.value.trim();
+    if (q) {
+      switchView("list");
+      searchInput.value = q;
+      searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+      topbarSearchInput.blur();
+    }
+  });
+}
 
 /* ---------------------------------------------------------------------
    5) TOASTS & CONFIRMATIONS
@@ -1215,6 +1276,146 @@ document.getElementById("readerImagesArea").addEventListener("wheel", (e) => {
   updateZoomLabel();
   renderImagePage(_currentPage);
 }, { passive: false });
+
+// ---------- Gestes tactiles : tap bords, glissement, pincement ----------
+(function initReaderTouchGestures() {
+  const INTERACTIVE = "button, a, input, select, textarea, .reader-toc-item, .bookmark-remove-btn";
+
+  // Tapotement des bords + glissement horizontal pour changer de page/chapitre
+  const zones = [
+    {
+      el: document.getElementById("readerPdfArea"),
+      prev: () => document.getElementById("readerPagePrev").click(),
+      next: () => document.getElementById("readerPageNext").click()
+    },
+    {
+      el: document.getElementById("readerImagesArea"),
+      prev: () => document.getElementById("readerPagePrev").click(),
+      next: () => document.getElementById("readerPageNext").click()
+    },
+    {
+      el: document.getElementById("readerScrollArea"),
+      prev: () => document.getElementById("readerPrevChapterBtn").click(),
+      next: () => document.getElementById("readerNextChapterBtn").click()
+    }
+  ];
+  zones.forEach(({ el, prev, next }) => {
+    if (!el) return;
+    let sx = 0, sy = 0, st = 0, tracking = false;
+    el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse") return;
+      tracking = true; sx = e.clientX; sy = e.clientY; st = performance.now();
+    });
+    el.addEventListener("pointerup", (e) => {
+      if (!tracking) return;
+      tracking = false;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      const dt = performance.now() - st;
+      const w = el.clientWidth;
+      if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5 && dt < 900) {
+        if (dx < 0) next(); else prev();
+        return;
+      }
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12 && dt < 400 && !e.target.closest(INTERACTIVE)) {
+        const x = e.clientX - el.getBoundingClientRect().left;
+        if (x < w * 0.28) prev();
+        else if (x > w * 0.72) next();
+      }
+    });
+    el.addEventListener("pointercancel", () => { tracking = false; });
+  });
+
+  // Pincement pour zoomer (zones PDF / images)
+  [document.getElementById("readerPdfArea"), document.getElementById("readerImagesArea")].forEach((el) => {
+    if (!el) return;
+    const pts = new Map();
+    let baseDist = 0, baseZoom = 1;
+    const dist = () => {
+      const a = [...pts.values()];
+      return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y);
+    };
+    el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse") return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2) { baseDist = dist() || 1; baseZoom = _pdfZoom; }
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && baseDist > 0) {
+        const z = Math.max(0.5, Math.min(3.0, baseZoom * (dist() / baseDist)));
+        el._pinchZoom = z;
+        if (activeReadingBook?.contentType === "images") {
+          document.getElementById("readerCurrentImage").style.transform = `scale(${z})`;
+          document.getElementById("readerZoomLabel").textContent = Math.round(z * 100) + "%";
+        }
+      }
+    });
+    const release = (e) => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2 && el._pinchZoom != null) {
+        _pdfZoom = el._pinchZoom;
+        el._pinchZoom = null; baseDist = 0;
+        updateZoomLabel();
+        const ct = activeReadingBook?.contentType;
+        if (ct === "pdf") renderPdfPage(_currentPage);
+        else if (ct === "images") renderImagePage(_currentPage);
+      }
+    };
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+  });
+})();
+
+// ---------- Fermeture par glissement vers le bas (bottom sheets) ----------
+function enableSwipeDownClose(sheet, onClose, canStart) {
+  let sy = 0, dy = 0, dragging = false;
+  sheet.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" || window.innerWidth > 768) return;
+    if (canStart && !canStart(e)) return;
+    sy = e.clientY; dy = 0; dragging = true;
+    sheet.style.transition = "none";
+  });
+  sheet.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    if (canStart && !canStart(e)) {
+      dragging = false;
+      sheet.style.transition = "";
+      sheet.style.transform = "";
+      return;
+    }
+    dy = Math.max(0, e.clientY - sy);
+    sheet.style.transform = `translateY(${dy}px)`;
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    sheet.style.transition = "";
+    sheet.style.transform = "";
+    if (dy > 90) onClose();
+  };
+  sheet.addEventListener("pointerup", end);
+  sheet.addEventListener("pointercancel", end);
+}
+
+const confirmModalEl = document.querySelector("#confirmOverlay .modal");
+if (confirmModalEl) {
+  enableSwipeDownClose(confirmModalEl, () => {
+    pendingDeleteId = null;
+    confirmOverlay.hidden = true;
+  });
+}
+const detailPanelEl = document.getElementById("bookDetailPanel");
+if (detailPanelEl) {
+  enableSwipeDownClose(detailPanelEl, closeBookDetail, () => {
+    const body = detailPanelEl.querySelector(".bdp-body");
+    return !body || body.scrollTop <= 0;
+  });
+}
+const morePanelEl = document.querySelector("#mobileMoreSheet .mobile-more-panel");
+if (morePanelEl) {
+  enableSwipeDownClose(morePanelEl, closeMoreSheet);
+}
 
 // Sommaire
 document.getElementById("readerTocToggle").addEventListener("click", () => {
@@ -2285,7 +2486,7 @@ const CAROUSEL = {
   parallax: 0.3,
   depthFade: 0.55,
   innerShade: 0.6,
-  maxBooks: 12,
+  maxBooks: 8,
   minBooks: 6
 };
 
@@ -2299,10 +2500,12 @@ const _carousel = {
   bound: false, io: null
 };
 _carousel.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+_carousel.slowDevice = (navigator.hardwareConcurrency || 8) <= 4;
 window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", (e) => {
   _carousel.reduced = e.matches;
   if (e.matches) _carousel.mode = "idle";
   else if (_carousel.mode === "idle") _carousel.mode = "auto";
+  renderCarousel(true); // bascule cylindre ↔ grille scroll-snap
 });
 
 function carouselMetrics() {
@@ -2348,12 +2551,16 @@ function renderCarousel(force) {
   c.rot = 0; c.vel = 0; c.snapTarget = null; c.pendingOpen = null;
   c.mode = c.reduced ? "idle" : "auto";
 
-  if (recent.length < CAROUSEL.minBooks) {
+  // Repli : mouvement réduit ou appareil lent sur mobile → grille à défilement simple
+  const useGrid = recent.length < CAROUSEL.minBooks ||
+    c.reduced || (window.innerWidth <= 640 && c.slowDevice);
+  if (useGrid) {
     stage.innerHTML = "";
     c.items = [];
     stage.hidden = true;
     if (grid) {
       grid.hidden = false;
+      grid.classList.add("scroll-strip");
       grid.innerHTML = recent.map(carouselMiniCardHTML).join("");
     }
     section.hidden = recent.length === 0;
@@ -2361,7 +2568,7 @@ function renderCarousel(force) {
   }
 
   stage.hidden = false;
-  if (grid) { grid.hidden = true; grid.innerHTML = ""; }
+  if (grid) { grid.hidden = true; grid.classList.remove("scroll-strip"); grid.innerHTML = ""; }
   section.hidden = false;
   buildCarouselItems();
 }
@@ -2370,8 +2577,8 @@ function buildCarouselItems() {
   const c = _carousel;
   const stage = c.stage = document.getElementById("carouselStage");
   const viewport = stage.parentElement;
-  if (viewport) viewport.style.perspective = CAROUSEL.perspective + "px";
   const m = carouselMetrics();
+  if (viewport) viewport.style.perspective = (m.mobile ? 1200 : CAROUSEL.perspective) + "px";
   c.mobile = m.mobile;
   const n = c.books.length;
   const step = 360 / n;

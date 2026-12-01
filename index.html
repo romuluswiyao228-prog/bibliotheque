@@ -91,6 +91,10 @@
         <div class="quick-stats" id="quickStats">
           <!-- Rempli dynamiquement en JS -->
         </div>
+        <div class="topbar-search">
+          <button class="topbar-search-toggle" id="topbarSearchToggle" type="button" aria-label="Rechercher" aria-expanded="false" title="Rechercher">🔍</button>
+          <input type="search" id="topbarSearchInput" placeholder="Rechercher un livre…" hidden />
+        </div>
       </header>
 
       <!-- ================= VUE : TABLEAU DE BORD ================= -->
@@ -341,6 +345,26 @@
       </section>
 
     </main>
+
+    <!-- Navigation mobile : barre fixe en bas d'écran -->
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigation mobile">
+      <button class="m-nav-btn active" data-view="dashboard" type="button"><span class="m-nav-ico">⌂</span>Accueil</button>
+      <button class="m-nav-btn" data-view="personal" type="button"><span class="m-nav-ico">📚</span>Biblio</button>
+      <button class="m-nav-btn" data-view="list" type="button"><span class="m-nav-ico">≣</span>Livres</button>
+      <button class="m-nav-btn" data-view="stats" type="button"><span class="m-nav-ico">▤</span>Stats</button>
+      <button class="m-nav-btn" data-view="profile" type="button"><span class="m-nav-ico">👤</span>Profil</button>
+      <button class="m-nav-btn m-nav-more" id="mobileMoreBtn" type="button" aria-expanded="false" aria-controls="mobileMoreSheet"><span class="m-nav-ico">•••</span>Plus</button>
+    </nav>
+
+    <!-- Feuille « Plus » : Emprunter / Retourner / Admin -->
+    <div class="mobile-more-sheet" id="mobileMoreSheet" hidden>
+      <div class="mobile-more-backdrop" data-more-close></div>
+      <div class="mobile-more-panel" role="menu">
+        <button class="mobile-more-item" data-view="borrow" type="button">↷ Emprunter un livre</button>
+        <button class="mobile-more-item" data-view="return" type="button">↶ Retourner un livre</button>
+        <a class="mobile-more-item" href="admin.html">⚙️ Espace Administrateur</a>
+      </div>
+    </div>
   </div>
 
   <!-- ============ LISEUSE E-READER UNIVERSELLE ============ -->

@@ -197,7 +197,7 @@ function switchAdminView(viewName) {
   const target = document.getElementById("view-" + viewName);
   if (target) target.classList.add("active");
 
-  document.querySelectorAll("#adminNav .nav-btn").forEach(btn => {
+  document.querySelectorAll("#adminNav .nav-btn, #adminMobileNav .m-nav-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.view === viewName);
   });
 
@@ -233,6 +233,39 @@ function initNav() {
     const btn = e.target.closest(".nav-btn");
     if (!btn) return;
     switchAdminView(btn.dataset.view);
+  });
+
+  // Navigation mobile : barre basse + feuille « Plus »
+  const adminMobileNav = document.getElementById("adminMobileNav");
+  const adminMoreSheet = document.getElementById("adminMoreSheet");
+  const adminMoreBtn = document.getElementById("adminMoreBtn");
+  const closeAdminMoreSheet = () => {
+    if (!adminMoreSheet || adminMoreSheet.hidden) return;
+    adminMoreSheet.hidden = true;
+    if (adminMoreBtn) adminMoreBtn.setAttribute("aria-expanded", "false");
+  };
+  adminMobileNav?.addEventListener("click", (e) => {
+    if (e.target.closest("#adminMoreBtn")) {
+      const open = adminMoreSheet.hidden;
+      adminMoreSheet.hidden = !open;
+      adminMoreBtn.setAttribute("aria-expanded", String(open));
+      return;
+    }
+    const btn = e.target.closest(".m-nav-btn[data-view]");
+    if (!btn) return;
+    closeAdminMoreSheet();
+    switchAdminView(btn.dataset.view);
+  });
+  adminMoreSheet?.addEventListener("click", (e) => {
+    if (e.target.closest("[data-more-close]") || e.target.closest("[data-nav]")) {
+      closeAdminMoreSheet();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (adminMoreSheet && !adminMoreSheet.hidden &&
+        !e.target.closest("#adminMoreSheet") && !e.target.closest("#adminMoreBtn")) {
+      closeAdminMoreSheet();
+    }
   });
   window.addEventListener("resize", updateAdminNavIndicator);
   requestAnimationFrame(updateAdminNavIndicator);
@@ -1804,7 +1837,7 @@ async function loadCloudUsers() {
   }
 
   container.innerHTML = `
-    <table class="book-table">
+    <div class="table-wrap"><table class="book-table">
       <thead>
         <tr>
           <th>Avatar</th>
@@ -1825,7 +1858,7 @@ async function loadCloudUsers() {
           </tr>
         `).join("")}
       </tbody>
-    </table>
+    </table></div>
   `;
 }
 
@@ -2225,3 +2258,35 @@ async function handleCsvFile(file) {
   }
 }
 
+
+// ---------- Fermeture par glissement vers le bas (bottom sheets mobile) ----------
+(function initAdminSwipeDownClose() {
+  document.querySelectorAll(".modal-overlay .modal, .duplicate-modal").forEach((sheet) => {
+    const overlay = sheet.closest(".modal-overlay, .duplicate-modal-overlay");
+    if (!overlay) return;
+    let sy = 0, dy = 0, dragging = false;
+    sheet.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" || window.innerWidth > 768 || overlay.hidden) return;
+      sy = e.clientY; dy = 0; dragging = true;
+      sheet.style.transition = "none";
+    });
+    sheet.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+      dy = Math.max(0, e.clientY - sy);
+      sheet.style.transform = `translateY(${dy}px)`;
+    });
+    const end = () => {
+      if (!dragging) return;
+      dragging = false;
+      sheet.style.transition = "";
+      sheet.style.transform = "";
+      if (dy <= 90 || overlay.hidden) return;
+      // Passe par le bouton Annuler s'il existe (cleanup d'état), sinon masque
+      const cancel = overlay.querySelector("#adminEditCancel, #adminConfirmCancel, #dupCancelBtn");
+      if (cancel) cancel.click();
+      else overlay.hidden = true;
+    };
+    sheet.addEventListener("pointerup", end);
+    sheet.addEventListener("pointercancel", end);
+  });
+})();
