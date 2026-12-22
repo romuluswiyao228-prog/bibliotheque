@@ -1,0 +1,18 @@
+{
+  "name": "Bibliothèque — Gestion des livres",
+  "short_name": "Bibliothèque",
+  "description": "Gérez, lisez et empruntez vos livres en ligne.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F4EFE6",
+  "theme_color": "#2E5E4E",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -81,6 +81,7 @@ function setBookProgress(bookId, data) {
   const all = loadReadingProgress();
   all[bookId] = { ...(all[bookId] || {}), ...data, lastReadAt: new Date().toISOString() };
   saveReadingProgress(all);
+  if (window.BiblioOffline) BiblioOffline.onProgress(bookId, all[bookId]);
 }
 
 /** Favoris */
@@ -443,6 +444,11 @@ async function ensureBookHeavyContent(book) {
     }
   } catch (e) {
     console.warn("[Supabase] Chargement du contenu impossible pour", book.id, e);
+    // Repli hors ligne : métadonnées complètes d'un livre téléchargé
+    if (window.BiblioOffline && !navigator.onLine) {
+      const meta = await BiblioOffline.getMeta(book.id).catch(() => null);
+      if (meta) Object.assign(book, meta);
+    }
   }
   book._needsHeavy = false;
   return book;
@@ -832,6 +838,7 @@ async function openReader(bookId, targetChapter = null) {
   const book = books.find(b => b.id === bookId);
   if (!book) return;
   await ensureBookHeavyContent(book); // contenu chargé à la demande (livres cloud)
+  if (window.BiblioOffline) BiblioOffline.autoCache(book); // garde le livre pour la lecture hors ligne
 
   activeReadingBook = book;
   const prog = getBookProgress(book.id);
@@ -978,8 +985,15 @@ async function getPdfDocument(book) {
   const cMap = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/";
   if (book.pdfUrl) {
     // Chargement progressif : pdf.js ne télécharge que les plages nécessaires (Range requests, supportées par Supabase Storage)
+    // Hors ligne : BiblioOffline résout l'URL vers le blob mis en cache
+    let pdfSrc = book.pdfUrl;
+    if (window.BiblioOffline) {
+      const resolved = await BiblioOffline.resolvePdfUrl(book);
+      if (resolved) pdfSrc = resolved;
+      else if (!navigator.onLine) throw new Error("Livre non disponible hors ligne.");
+    }
     promise = pdfjsLib.getDocument({
-      url: book.pdfUrl,
+      url: pdfSrc,
       disableAutoFetch: true,
       disableStream: false,
       rangeChunkSize: 262144,
