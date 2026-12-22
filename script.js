@@ -1637,20 +1637,25 @@ function renderPersonalView() {
    10b) RANGÉE DE LIVRES 3D — « Ma Bibliothèque »
    --------------------------------------------------------------------- */
 function shelf3DStageHTML(list) {
-  const items = list.map((b, i) => {
+  const favs = new Set(loadFavorites());
+  const setHTML = list.map((b) => {
     const spineBg = colorForCategory(b.category);
+    const fav = favs.has(b.id);
     const cover = b.cover
       ? `<img class="shelf3d-cover-img" src="${escapeAttr(b.cover)}" alt="" loading="lazy" decoding="async" onerror="this.remove()" />`
       : "";
     return `
       <div class="shelf3d-book" data-id="${escapeAttr(b.id)}" role="button" tabindex="0"
-           aria-label="${escapeAttr(b.title)}" style="--i:${i}">
+           aria-label="${escapeAttr(b.title)}">
         <div class="shelf3d-shadow" aria-hidden="true"></div>
         <div class="shelf3d-book-inner">
           <div class="shelf3d-face shelf3d-back"></div>
           <div class="shelf3d-face shelf3d-spine" style="background:${spineBg}"></div>
           <div class="shelf3d-face shelf3d-pages"></div>
           <div class="shelf3d-face shelf3d-front">
+            <button class="shelf3d-fav${fav ? " is-fav" : ""}" data-action="favorite" data-id="${escapeAttr(b.id)}"
+                    aria-label="${fav ? "Retirer des favoris" : "Ajouter aux favoris"}"
+                    title="${fav ? "Retirer des favoris" : "Ajouter aux favoris"}">${fav ? "♥" : "♡"}</button>
             <div class="shelf3d-cover-fallback" style="background:${spineBg}">
               <span class="shelf3d-fallback-deco">§</span>
               <b>${escapeHTML(b.title)}</b>
@@ -1662,41 +1667,69 @@ function shelf3DStageHTML(list) {
   }).join("");
   return `<div class="shelf3d-stage">
     <div class="shelf3d-title" aria-hidden="true">Ma Bibliothèque</div>
-    <div class="shelf3d-row">${items}</div>
+    <div class="shelf3d-row"><div class="shelf3d-track"><div class="shelf3d-set">${setHTML}</div></div></div>
   </div>`;
 }
 
 const _shelf3d = {
-  stage: null, books: [], raf: 0, t: 0, last: 0,
+  stage: null, track: null, books: [], raf: 0, t: 0, last: 0,
   tx: 0, ty: 0, mx: 0, my: 0, inside: false, auto: false, touching: false,
-  rowW: 0, stageH: 0
+  scroll: 0, period: 1, stageLeft: 0, stageTop: 0, stageH: 0,
+  hoverPause: false, touchPause: false, dragging: false, justDragged: false,
+  reduced: false
 };
+
+const SHELF3D_GAP = 18; // doit correspondre au gap de .shelf3d-track / .shelf3d-set
 
 function initShelf3D() {
   const stage = document.querySelector("#personalBooksGrid .shelf3d-stage");
+  const track = stage ? stage.querySelector(".shelf3d-track") : null;
+  const setEl = stage ? stage.querySelector(".shelf3d-set") : null;
   _shelf3d.stage = stage || null;
-  _shelf3d.books = stage ? [...stage.querySelectorAll(".shelf3d-book")] : [];
-  if (!stage || !_shelf3d.books.length) return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  _shelf3d.track = track;
+  _shelf3d.books = stage && track ? [...track.querySelectorAll(".shelf3d-book")] : [];
+  if (!stage || !setEl || !_shelf3d.books.length) return;
 
-  // Mesures une seule fois : la scène est stable tant qu'elle est affichée
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  _shelf3d.reduced = reduced;
   const stageRect = stage.getBoundingClientRect();
-  if (!stageRect.width) return; // vue masquée : sera réinitialisée à l'affichage
-  const row = stage.querySelector(".shelf3d-row");
-  _shelf3d.rowW = row ? row.getBoundingClientRect().width : stageRect.width;
+  if (!stageRect.width || !stageRect.height) return;
+
+  // Duplique la série pour couvrir toute la scène + une boucle complète.
+  // Le modulo se fait sur une période = largeur d'une série + un gap :
+  // le contenu décalé d'une période est strictement identique → boucle sans saut.
+  const setW = setEl.offsetWidth || 400;
+  const period = setW + SHELF3D_GAP;
+  const need = stageRect.width * 1.15 + period + 260;
+  let copies = Math.max(2, Math.ceil(need / period));
+  const maxSets = Math.max(2, Math.floor(96 / Math.max(1, _shelf3d.books.length)));
+  copies = Math.min(copies, maxSets);
+  const setHTML = setEl.innerHTML;
+  for (let k = 1; k < copies; k++) {
+    track.insertAdjacentHTML("beforeend", `<div class="shelf3d-set">${setHTML}</div>`);
+  }
+  _shelf3d.books = [...track.querySelectorAll(".shelf3d-book")];
+  _shelf3d.period = period;
+  _shelf3d.scroll = ((_shelf3d.scroll || 0) % period + period) % period;
+  _shelf3d.stageLeft = stageRect.left;
+  _shelf3d.stageTop = stageRect.top;
   _shelf3d.stageH = stageRect.height;
-  _shelf3d.books.forEach(el => {
-    const r = el.getBoundingClientRect();
-    el._bx = (r.left + r.width / 2) - stageRect.left;
-    el._by = (r.top + r.height / 2) - stageRect.top;
-    el._lift = 0;
-    el._vel = 0;
-  });
-  _shelf3d.auto = window.matchMedia("(hover: none)").matches;
-  _shelf3d.mx = _shelf3d.stageH; _shelf3d.my = _shelf3d.stageH; // curseur "hors zone" par défaut
+  _shelf3d.rowW = track.scrollWidth || stageRect.width;
   _shelf3d.last = 0;
+  _shelf3d.inside = false;
+  _shelf3d.touching = false;
+  _shelf3d.hoverPause = false;
+  _shelf3d.touchPause = false;
+  _shelf3d.dragging = false;
+  _shelf3d.justDragged = false;
+  _shelf3d.auto = !reduced && window.matchMedia("(hover: none)").matches;
+  _shelf3d.mx = stageRect.width / 2;
+  _shelf3d.my = stageRect.height / 2;
+  _shelf3d.tx = _shelf3d.mx;
+  _shelf3d.ty = _shelf3d.my;
 
   stage.addEventListener("mousemove", (e) => {
+    if (_shelf3d.touching) return;
     const r = stage.getBoundingClientRect();
     _shelf3d.tx = e.clientX - r.left;
     _shelf3d.ty = e.clientY - r.top;
@@ -1717,8 +1750,59 @@ function initShelf3D() {
     _shelf3d.touching = true;
     shelf3dEnsureLoop();
   }, { passive: true });
-  stage.addEventListener("touchend", () => { _shelf3d.touching = false; });
-  stage.addEventListener("touchcancel", () => { _shelf3d.touching = false; });
+  stage.addEventListener("touchend", () => {
+    _shelf3d.touching = false;
+    _shelf3d.touchPause = false;
+  });
+  stage.addEventListener("touchcancel", () => {
+    _shelf3d.touching = false;
+    _shelf3d.touchPause = false;
+  });
+
+  // Pause du défilement au survol d'un livre
+  stage.addEventListener("mouseover", (e) => {
+    if (e.target.closest(".shelf3d-book")) _shelf3d.hoverPause = true;
+  });
+  stage.addEventListener("mouseout", (e) => {
+    if (e.target.closest(".shelf3d-book") &&
+        !(e.relatedTarget && e.relatedTarget.closest(".shelf3d-book"))) {
+      _shelf3d.hoverPause = false;
+    }
+  });
+  stage.addEventListener("touchstart", () => { _shelf3d.touchPause = true; }, { passive: true });
+
+  // Défilement manuel (drag) — seul mode si prefers-reduced-motion
+  let dragX = 0, dragScroll = 0, dragging = false;
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    _shelf3d.dragging = false;
+    if (track) track.style.transform = `translateX(${-_shelf3d.scroll}px)`;
+    if (reduced) {
+      _shelf3d.raf = 0;
+      _shelf3d.last = 0;
+    }
+  };
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) return;
+    dragging = true;
+    _shelf3d.dragging = true;
+    _shelf3d.justDragged = false;
+    dragX = e.clientX;
+    dragScroll = _shelf3d.scroll;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    shelf3dEnsureLoop();
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - dragX;
+    if (Math.abs(dx) > 6) _shelf3d.justDragged = true;
+    _shelf3d.scroll =
+      (((dragScroll - dx) % _shelf3d.period) + _shelf3d.period) % _shelf3d.period;
+    if (track) track.style.transform = `translateX(${-_shelf3d.scroll}px)`;
+  });
+  stage.addEventListener("pointerup", endDrag);
+  stage.addEventListener("pointercancel", endDrag);
 
   // Accessibilité clavier : Entrée / Espace = même action que le clic
   stage.addEventListener("keydown", (e) => {
@@ -1726,14 +1810,14 @@ function initShelf3D() {
     const b = e.target.closest(".shelf3d-book");
     if (b) { e.preventDefault(); openReader(b.dataset.id); }
   });
+
+  shelf3dEnsureLoop();
 }
 
 function shelf3dEnsureLoop() {
   if (_shelf3d.raf || !_shelf3d.stage) return;
   _shelf3d.raf = requestAnimationFrame(shelf3dTick);
 }
-
-const SHELF3D_BASE = "rotateX(10deg) rotateY(-25deg)";
 
 function shelf3dTick(now) {
   const dt = Math.min(0.05, (_shelf3d.last ? (now - _shelf3d.last) / 1000 : 0.016));
@@ -1745,13 +1829,31 @@ function shelf3dTick(now) {
     _shelf3d.raf = 0; _shelf3d.stage = null; _shelf3d.last = 0;
     return;
   }
+  const track = _shelf3d.track;
+  const period = _shelf3d.period || 1;
 
-  // Position du curseur : souris réelle, tactile, ou vague automatique (mobile)
+  // Défilement automatique le long de la diagonale (léger, ~45 px/s)
+  if (!_shelf3d.reduced && !_shelf3d.hoverPause && !_shelf3d.touchPause && !_shelf3d.dragging) {
+    _shelf3d.scroll = (_shelf3d.scroll + 45 * dt) % period;
+  }
+  if (track) track.style.transform = `translateX(${-_shelf3d.scroll}px)`;
+
+  // prefers-reduced-motion : pas de vague ni de ressort ; la rangée
+  // reste défilable à la main (drag) et la boucle ne tourne que pendant le drag.
+  if (_shelf3d.reduced) {
+    _shelf3d.raf = _shelf3d.dragging ? requestAnimationFrame(shelf3dTick) : 0;
+    _shelf3d.last = 0;
+    return;
+  }
+
+  // Position du curseur : souris réelle, tactile, ou balayage automatique (mobile)
   let cx = -9999, cy = -9999;
+  const waveOn = _shelf3d.inside || (_shelf3d.auto && !_shelf3d.touching);
   if (_shelf3d.inside) {
     cx = _shelf3d.tx; cy = _shelf3d.ty;
   } else if (_shelf3d.auto && !_shelf3d.touching) {
-    cx = _shelf3d.rowW * (0.5 + 0.5 * Math.sin(_shelf3d.t * 0.55));
+    const span = Math.max(1, _shelf3d.rowW - _shelf3d.stageH);
+    cx = _shelf3d.rowW * 0.5 + Math.sin(_shelf3d.t * 0.55) * span * 0.5 - span * 0.25;
     cy = _shelf3d.stageH * 0.55;
   }
   // Lerp pour la fluidité
@@ -1761,40 +1863,45 @@ function shelf3dTick(now) {
 
   const SIGMA = 110; // rayon de la vague en px
   const K = 170, C = 14; // ressort : raideur / amortissement (léger rebond)
-  let alive = false;
 
   for (const el of _shelf3d.books) {
-    const dx = el._bx - _shelf3d.mx;
-    const dy = el._by - _shelf3d.my;
-    const g = Math.exp(-(dx * dx + dy * dy * 0.5) / (2 * SIGMA * SIGMA));
-    const target = (_shelf3d.inside || (_shelf3d.auto && !_shelf3d.touching)) ? g : 0;
+    const r = el.getBoundingClientRect();
+    if (!r.width) continue;
+    // Position de base du livre, compensation du soulèvement déjà appliqué
+    const bx = r.left + r.width / 2 - _shelf3d.stageLeft;
+    const by = r.top + r.height / 2 - _shelf3d.stageTop + (el._lift || 0) * 42;
 
-    el._vel += ((target - el._lift) * K - el._vel * C) * dt;
-    el._lift += el._vel * dt;
+    const dx = bx - _shelf3d.mx;
+    const dy = by - _shelf3d.my;
+    const g = Math.exp(-(dx * dx + dy * dy * 0.5) / (2 * SIGMA * SIGMA));
+    const target = waveOn ? g : 0;
+
+    el._vel = (el._vel || 0) + ((target - (el._lift || 0)) * K - (el._vel || 0) * C) * dt;
+    el._lift = (el._lift || 0) + el._vel * dt;
     const l = Math.max(0, Math.min(1.2, el._lift));
 
     el.style.transform =
       `translateY(${-l * 42}px) translateZ(${l * 150}px) ` +
       `rotateX(${10 - l * 6}deg) rotateY(${-25 + l * 20}deg) scale(${1 + l * 0.14})`;
-
-    if (l > 0.004 || Math.abs(el._vel) > 0.004) alive = true;
   }
 
-  if (alive || _shelf3d.inside) {
-    _shelf3d.raf = requestAnimationFrame(shelf3dTick);
-  } else {
-    // Livre retombés : remise au style de base et arrêt de la boucle
-    for (const el of _shelf3d.books) { el.style.transform = SHELF3D_BASE; el._lift = 0; el._vel = 0; }
-    _shelf3d.raf = 0;
-    _shelf3d.last = 0;
-  }
+  // Le défilement automatique entretient la boucle en permanence.
+  _shelf3d.raf = requestAnimationFrame(shelf3dTick);
 }
 
 // Délégation d'événements pour la grille personnelle
 document.getElementById("personalBooksGrid").addEventListener("click", (e) => {
+  // Un drag de la rangée 3D ne doit pas déclencher l'ouverture du livre
+  if (_shelf3d.justDragged) { _shelf3d.justDragged = false; return; }
+
   const btnFav = e.target.closest("button[data-action='favorite']");
   if (btnFav) {
     e.stopPropagation();
+    if (!_authUser) {
+      openAuthModal("login");
+      showAuthNotice("Connecte-toi pour enregistrer tes favoris");
+      return;
+    }
     toggleFavorite(btnFav.dataset.id);
     return;
   }

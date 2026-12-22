@@ -2936,19 +2936,17 @@ input, select { font-family: var(--font-body); }
   display: block;
 }
 
+/* Scène pleine largeur/hauteur, sans carte : transparente, seule la rangée 3D est visible */
 .shelf3d-stage {
   position: relative;
-  height: 360px;
+  height: clamp(400px, 56vh, 620px);
   overflow: hidden;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-alt);
-  border: 1px solid var(--color-border);
   perspective: 1400px;
   perspective-origin: 50% 55%;
   touch-action: pan-y;
 }
 
-/* Grand titre derrière les livres */
+/* Grand titre derrière les livres, discret */
 .shelf3d-title {
   position: absolute;
   left: 50%;
@@ -2960,31 +2958,46 @@ input, select { font-family: var(--font-body); }
   line-height: 1;
   letter-spacing: 0.01em;
   color: var(--color-primary);
-  opacity: 0.07;
+  opacity: 0.05;
   white-space: nowrap;
   z-index: 0;
   pointer-events: none;
   user-select: none;
 }
 
-/* Rangée en diagonale : départ en bas à droite, sortie en haut à gauche */
+/* Rangée en diagonale : départ en bas à droite, sortie en haut à gauche.
+   .shelf3d-track est translée en X par le JS (défilement en boucle) ;
+   la rotation de .shelf3d-row transforme ce déplacement en diagonale. */
 .shelf3d-row {
   position: absolute;
-  right: -48px;
-  bottom: 34px;
+  right: -60px;
+  bottom: 40px;
   display: flex;
-  gap: 18px;
   transform: rotate(14deg);
   transform-style: preserve-3d;
   z-index: 1;
 }
 
-/* Un volume 3D : couverture + dos + tranche */
+.shelf3d-track {
+  display: flex;
+  gap: 18px;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.shelf3d-set {
+  display: flex;
+  gap: 18px;
+  transform-style: preserve-3d;
+}
+
+/* Un volume 3D : couverture + dos + tranche. --t = épaisseur du livre. */
 .shelf3d-book {
   position: relative;
   flex: 0 0 auto;
-  width: 96px;
-  height: 144px;
+  width: 118px;
+  height: 176px;
+  --t: 16px;
   transform-style: preserve-3d;
   will-change: transform;
   cursor: pointer;
@@ -3005,7 +3018,7 @@ input, select { font-family: var(--font-body); }
 /* Avant : couverture */
 .shelf3d-front {
   inset: 0;
-  transform: translateZ(7px);
+  transform: translateZ(calc(var(--t) / 2));
   border-radius: 2px 5px 5px 2px;
   overflow: hidden;
   background: #fff;
@@ -3047,12 +3060,44 @@ input, select { font-family: var(--font-body); }
   overflow: hidden;
 }
 
+/* Cœur favori : visible en permanence, mis en avant quand le livre est soulevé */
+.shelf3d-fav {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(20, 39, 34, 0.55);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.shelf3d-fav:hover,
+.shelf3d-book:hover .shelf3d-fav {
+  background: rgba(20, 39, 34, 0.8);
+  transform: scale(1.12);
+}
+.shelf3d-fav.is-fav {
+  color: var(--color-accent, #e76f51);
+  background: rgba(255, 255, 255, 0.92);
+  text-shadow: none;
+}
+
 /* Dos (tranche gauche, colorée par catégorie) */
 .shelf3d-spine {
   top: 0;
   bottom: 0;
-  left: -7px;
-  width: 14px;
+  left: calc(var(--t) / -2);
+  width: var(--t);
   transform: rotateY(-90deg);
   border-radius: 2px 0 0 2px;
   box-shadow: inset -2px 0 4px rgba(0,0,0,0.25);
@@ -3062,8 +3107,8 @@ input, select { font-family: var(--font-body); }
 .shelf3d-pages {
   top: 1px;
   bottom: 1px;
-  right: -7px;
-  width: 14px;
+  right: calc(var(--t) / -2);
+  width: var(--t);
   transform: rotateY(90deg);
   background:
     repeating-linear-gradient(90deg, #efe9db 0 2px, #ddd5c2 2px 3px);
@@ -3073,7 +3118,7 @@ input, select { font-family: var(--font-body); }
 /* Dos de la couverture */
 .shelf3d-back {
   inset: 0;
-  transform: rotateY(180deg) translateZ(7px);
+  transform: rotateY(180deg) translateZ(calc(var(--t) / 2));
   background: #e9e2d2;
   border-radius: 5px 2px 2px 5px;
 }
@@ -3099,16 +3144,14 @@ input, select { font-family: var(--font-body); }
 
 /* Mobile : scène un peu plus compacte */
 @media (max-width: 640px) {
-  .shelf3d-stage { height: 300px; }
-  .shelf3d-book { width: 84px; height: 126px; }
-  .shelf3d-row { right: -30px; bottom: 26px; gap: 14px; }
-  .shelf3d-front { transform: translateZ(6px); }
-  .shelf3d-back { transform: rotateY(180deg) translateZ(6px); }
-  .shelf3d-spine { left: -6px; width: 12px; }
-  .shelf3d-pages { right: -6px; width: 12px; }
+  .shelf3d-stage { height: clamp(340px, 48vh, 460px); }
+  .shelf3d-book { width: 92px; height: 138px; --t: 13px; }
+  .shelf3d-row { right: -30px; bottom: 26px; }
+  .shelf3d-fav { width: 26px; height: 26px; font-size: 14px; }
 }
 
-/* Mouvement réduit : rangée statique, aucune animation */
+/* Mouvement réduit : rangée statique, défilement manuel uniquement */
 @media (prefers-reduced-motion: reduce) {
   .shelf3d-book { will-change: auto; }
+  .shelf3d-track { will-change: auto; }
 }
