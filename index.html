@@ -70,6 +70,9 @@
       </nav>
 
       <div class="sidebar-footer">
+        <button class="nav-btn auth-sidebar-btn" id="authSidebarBtn" type="button">
+          <span class="nav-ico">👤</span> <span id="authSidebarBtnLabel">Se connecter</span>
+        </button>
         <p>Rangement des collections<br>ligne après ligne.</p>
       </div>
     </aside>
@@ -545,6 +548,94 @@
         <button class="btn btn-outline" id="confirmCancelBtn">Annuler</button>
         <button class="btn btn-danger" id="confirmOkBtn">Confirmer</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ============ MODALE AUTHENTIFICATION (visiteurs) ============ -->
+  <div class="modal-overlay" id="authOverlay" hidden>
+    <div class="modal auth-modal">
+      <button class="auth-close" id="authCloseBtn" type="button" title="Fermer">✕</button>
+      <h3>Votre espace lecteur</h3>
+
+      <div class="auth-notice" id="authNotice" hidden></div>
+
+      <div class="auth-tabs" id="authTabs">
+        <button class="auth-tab active" data-authtab="login" type="button">Connexion</button>
+        <button class="auth-tab" data-authtab="signup" type="button">Créer un compte</button>
+      </div>
+
+      <!-- ===== Onglet : CONNEXION ===== -->
+      <form id="authLoginForm" class="auth-form">
+        <div class="field">
+          <label for="authLoginEmail">Email</label>
+          <input type="email" id="authLoginEmail" required autocomplete="email" placeholder="vous@exemple.com" />
+        </div>
+        <div class="field">
+          <label for="authLoginPassword">Mot de passe</label>
+          <input type="password" id="authLoginPassword" required autocomplete="current-password" placeholder="••••••••" />
+        </div>
+        <button type="button" class="auth-link" id="authForgotLink">Mot de passe oublié ?</button>
+        <p class="auth-error" id="authLoginError" hidden></p>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="authLoginBtn">Se connecter</button>
+        </div>
+      </form>
+
+      <!-- ===== Onglet : CRÉER UN COMPTE ===== -->
+      <form id="authSignupForm" class="auth-form" hidden>
+        <div class="field">
+          <label for="authSignupName">Nom affiché</label>
+          <input type="text" id="authSignupName" autocomplete="name" placeholder="Ex. Alice Dupont" maxlength="40" />
+        </div>
+        <div class="field">
+          <label for="authSignupEmail">Email</label>
+          <input type="email" id="authSignupEmail" required autocomplete="email" placeholder="vous@exemple.com" />
+        </div>
+        <div class="field">
+          <label for="authSignupPassword">Mot de passe</label>
+          <input type="password" id="authSignupPassword" required minlength="8" autocomplete="new-password" placeholder="8 caractères minimum" />
+        </div>
+        <div class="field">
+          <label for="authSignupPassword2">Confirmer le mot de passe</label>
+          <input type="password" id="authSignupPassword2" required minlength="8" autocomplete="new-password" placeholder="••••••••" />
+        </div>
+        <p class="auth-error" id="authSignupError" hidden></p>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="authSignupBtn">Créer mon compte</button>
+        </div>
+      </form>
+
+      <!-- ===== Mot de passe oublié : envoi du lien ===== -->
+      <form id="authResetForm" class="auth-form" hidden>
+        <p class="auth-hint">Saisissez votre email pour recevoir un lien de réinitialisation.</p>
+        <div class="field">
+          <label for="authResetEmail">Email</label>
+          <input type="email" id="authResetEmail" required autocomplete="email" placeholder="vous@exemple.com" />
+        </div>
+        <p class="auth-error" id="authResetError" hidden></p>
+        <p class="auth-notice-inline" id="authResetSent" hidden>Si un compte existe pour cette adresse, un lien de réinitialisation vient de vous être envoyé. Vérifiez votre boîte mail.</p>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="authResetBtn">Envoyer le lien</button>
+        </div>
+        <button type="button" class="auth-link auth-link-back" id="authResetBack">← Retour à la connexion</button>
+      </form>
+
+      <!-- ===== Nouveau mot de passe (retour du lien de réinitialisation) ===== -->
+      <form id="authNewPasswordForm" class="auth-form" hidden>
+        <p class="auth-hint">Choisissez votre nouveau mot de passe.</p>
+        <div class="field">
+          <label for="authNewPassword">Nouveau mot de passe</label>
+          <input type="password" id="authNewPassword" required minlength="8" autocomplete="new-password" placeholder="8 caractères minimum" />
+        </div>
+        <div class="field">
+          <label for="authNewPassword2">Confirmer le mot de passe</label>
+          <input type="password" id="authNewPassword2" required minlength="8" autocomplete="new-password" placeholder="••••••••" />
+        </div>
+        <p class="auth-error" id="authNewPasswordError" hidden></p>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="authNewPasswordBtn">Mettre à jour le mot de passe</button>
+        </div>
+      </form>
     </div>
   </div>
 

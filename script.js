@@ -2885,3 +2885,294 @@ document.addEventListener("pointerover", (e) => {
 if (isSupabaseConfigured()) initCloudCatalog();
 else warmPdfReader();
 setTimeout(warmPdfReader, 1500); // secours si le catalogue cloud tarde
+
+
+/* ---------------------------------------------------------------------
+   20) AUTHENTIFICATION VISITEURS (Supabase Auth)
+   --------------------------------------------------------------------- */
+let _authUser = null;
+let _authDisplayName = "";
+
+const authOverlay = document.getElementById("authOverlay");
+const authSidebarBtn = document.getElementById("authSidebarBtn");
+const authSidebarBtnLabel = document.getElementById("authSidebarBtnLabel");
+const authTabs = document.getElementById("authTabs");
+const authNotice = document.getElementById("authNotice");
+
+const AUTH_FORMS = {
+  login: document.getElementById("authLoginForm"),
+  signup: document.getElementById("authSignupForm"),
+  reset: document.getElementById("authResetForm"),
+  newpassword: document.getElementById("authNewPasswordForm"),
+};
+
+/** URL de redirection des emails (confirmation + reset) : site tel que déployé */
+function authRedirectUrl() {
+  return window.location.origin;
+}
+
+function authShowError(el, msg) {
+  if (!el) return;
+  el.textContent = msg || "";
+  el.hidden = !msg;
+}
+
+function authSetLoading(btn, loading, idleLabel) {
+  if (!btn) return;
+  btn.disabled = loading;
+  if (loading) {
+    btn.dataset.idle = btn.textContent;
+    btn.textContent = "…";
+  } else {
+    btn.textContent = btn.dataset.idle || idleLabel || btn.textContent;
+  }
+}
+
+/** Traduit les erreurs Supabase Auth en messages français clairs */
+function authErrorText(err) {
+  const msg = ((err && err.message) || "").toLowerCase();
+  const code = err && err.code ? String(err.code).toLowerCase() : "";
+  if (code === "invalid_credentials" || msg.includes("invalid login credentials"))
+    return "Email ou mot de passe incorrect.";
+  if (code === "email_not_confirmed" || msg.includes("email not confirmed"))
+    return "Votre email n'est pas encore confirmé. Vérifiez votre boîte mail (et les spams).";
+  if (code === "user_already_exists" || msg.includes("already registered") || msg.includes("already been registered"))
+    return "Un compte existe déjà avec cette adresse email.";
+  if (msg.includes("weak") || msg.includes("at least") || msg.includes("password should"))
+    return "Mot de passe trop faible : 8 caractères minimum.";
+  if (code === "over_email_send_rate_limit" || code === "over_request_rate_limit" || msg.includes("rate limit") || msg.includes("security purposes"))
+    return "Trop de tentatives. Patientez quelques minutes avant de réessayer.";
+  if (msg.includes("same password") || msg.includes("different from the old"))
+    return "Le nouveau mot de passe doit être différent de l'ancien.";
+  if (msg.includes("token") && msg.includes("expired"))
+    return "Ce lien a expiré. Demandez-en un nouveau.";
+  return (err && err.message) || "Une erreur est survenue. Réessayez.";
+}
+
+function showAuthPanel(panel) {
+  Object.keys(AUTH_FORMS).forEach(k => { AUTH_FORMS[k].hidden = k !== panel; });
+  authTabs.hidden = (panel === "reset" || panel === "newpassword");
+  authNotice.hidden = true;
+}
+
+function openAuthModal(panel = "login") {
+  if (!authOverlay) return;
+  showAuthPanel(panel);
+  authOverlay.hidden = false;
+}
+
+function closeAuthModal() {
+  if (authOverlay) authOverlay.hidden = true;
+  Object.values(AUTH_FORMS).forEach(f => authShowError(f.querySelector(".auth-error"), ""));
+}
+
+function showAuthNotice(msg) {
+  if (!authNotice) return;
+  authNotice.textContent = msg;
+  authNotice.hidden = false;
+}
+
+/** Met à jour le bouton sidebar : « Se connecter » ou « Nom · Se déconnecter » */
+function updateAuthButton() {
+  if (!authSidebarBtnLabel) return;
+  if (_authUser) {
+    authSidebarBtnLabel.textContent = (_authDisplayName || "Mon compte") + " · Se déconnecter";
+    authSidebarBtn.title = "Se déconnecter";
+  } else {
+    authSidebarBtnLabel.textContent = "Se connecter";
+    authSidebarBtn.title = "";
+  }
+}
+
+/** Nom affiché : profiles.display_name > user_metadata > préfixe email */
+async function refreshAuthDisplayName() {
+  if (!_authUser) { _authDisplayName = ""; updateAuthButton(); return; }
+  const fallback = (_authUser.user_metadata && (_authUser.user_metadata.display_name || _authUser.user_metadata.full_name))
+    || (_authUser.email ? _authUser.email.split("@")[0] : "Mon compte");
+  _authDisplayName = fallback;
+  const client = getSupabaseClient();
+  if (client) {
+    try {
+      const { data } = await client.from("profiles")
+        .select("display_name").eq("id", _authUser.id).maybeSingle();
+      if (data && data.display_name) _authDisplayName = data.display_name;
+    } catch (e) { /* profil indisponible : on garde le fallback */ }
+  }
+  updateAuthButton();
+}
+
+function initVisitorAuth() {
+  const client = getSupabaseClient();
+  if (!client || !authSidebarBtn) {
+    if (authSidebarBtn) authSidebarBtn.hidden = true;
+    return;
+  }
+
+  // Restauration de session + écoute des événements auth
+  client.auth.getSession().then(({ data }) => {
+    _authUser = (data && data.session && data.session.user) || null;
+    refreshAuthDisplayName();
+  }).catch(() => {});
+
+  client.auth.onAuthStateChange((event, session) => {
+    _authUser = (session && session.user) || null;
+    if (event === "PASSWORD_RECOVERY") {
+      // Retour du lien « Mot de passe oublié » : formulaire nouveau mot de passe
+      openAuthModal("newpassword");
+    }
+    refreshAuthDisplayName();
+  });
+
+  // Bouton sidebar : ouvre la modale ou déconnecte
+  authSidebarBtn.addEventListener("click", async () => {
+    if (_authUser) {
+      try { await client.auth.signOut(); } catch (e) {}
+      showToast("Vous êtes déconnecté.", "info");
+      return;
+    }
+    openAuthModal("login");
+  });
+
+  // Onglets Connexion / Créer un compte
+  authTabs.addEventListener("click", (e) => {
+    const tab = e.target.closest(".auth-tab");
+    if (!tab) return;
+    authTabs.querySelectorAll(".auth-tab").forEach(t => t.classList.toggle("active", t === tab));
+    showAuthPanel(tab.dataset.authtab === "signup" ? "signup" : "login");
+  });
+
+  // Fermeture : croix, clic sur le fond, Échap
+  document.getElementById("authCloseBtn").addEventListener("click", closeAuthModal);
+  authOverlay.addEventListener("click", (e) => { if (e.target === authOverlay) closeAuthModal(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !authOverlay.hidden) closeAuthModal(); });
+
+  // ===== CONNEXION =====
+  AUTH_FORMS.login.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    authShowError(document.getElementById("authLoginError"), "");
+    const email = document.getElementById("authLoginEmail").value.trim();
+    const password = document.getElementById("authLoginPassword").value;
+    const btn = document.getElementById("authLoginBtn");
+    authSetLoading(btn, true);
+    try {
+      const { error } = await client.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      closeAuthModal();
+      showToast("Connexion réussie. Bon retour !", "success");
+    } catch (err) {
+      authShowError(document.getElementById("authLoginError"), authErrorText(err));
+    } finally {
+      authSetLoading(btn, false, "Se connecter");
+    }
+  });
+
+  // ===== CRÉER UN COMPTE =====
+  AUTH_FORMS.signup.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("authSignupError");
+    authShowError(errEl, "");
+    const name = document.getElementById("authSignupName").value.trim();
+    const email = document.getElementById("authSignupEmail").value.trim();
+    const password = document.getElementById("authSignupPassword").value;
+    const password2 = document.getElementById("authSignupPassword2").value;
+
+    if (password.length < 8) { authShowError(errEl, "Le mot de passe doit contenir au moins 8 caractères."); return; }
+    if (password !== password2) { authShowError(errEl, "Les deux mots de passe ne correspondent pas."); return; }
+
+    const btn = document.getElementById("authSignupBtn");
+    authSetLoading(btn, true);
+    try {
+      const { data, error } = await client.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { display_name: name },
+          emailRedirectTo: authRedirectUrl(),
+        },
+      });
+      if (error) throw error;
+
+      // Email déjà enregistré (Supabase masque l'info : user sans identities)
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        authShowError(errEl, "Un compte existe déjà avec cette adresse email.");
+        return;
+      }
+
+      if (data.session) {
+        // Confirmation email désactivée : session immédiate
+        if (name && data.user) {
+          try {
+            await client.from("profiles").upsert({ id: data.user.id, display_name: name });
+          } catch (e2) { /* le trigger on_auth_user_created couvre déjà ce cas */ }
+        }
+        closeAuthModal();
+        showToast("Compte créé, bienvenue !", "success");
+      } else {
+        // Confirmation email requise : pas de session tant que l'email n'est pas confirmé
+        showAuthPanel("login");
+        showAuthNotice("Vérifiez votre boîte mail pour confirmer votre compte. Vous pourrez vous connecter une fois l'email confirmé.");
+        document.getElementById("authLoginEmail").value = email;
+      }
+    } catch (err) {
+      authShowError(errEl, authErrorText(err));
+    } finally {
+      authSetLoading(btn, false, "Créer mon compte");
+    }
+  });
+
+  // ===== MOT DE PASSE OUBLIÉ =====
+  document.getElementById("authForgotLink").addEventListener("click", () => {
+    document.getElementById("authResetEmail").value = document.getElementById("authLoginEmail").value.trim();
+    authShowError(document.getElementById("authResetError"), "");
+    document.getElementById("authResetSent").hidden = true;
+    showAuthPanel("reset");
+  });
+  document.getElementById("authResetBack").addEventListener("click", () => showAuthPanel("login"));
+
+  AUTH_FORMS.reset.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("authResetError");
+    const sentEl = document.getElementById("authResetSent");
+    authShowError(errEl, "");
+    sentEl.hidden = true;
+    const email = document.getElementById("authResetEmail").value.trim();
+    const btn = document.getElementById("authResetBtn");
+    authSetLoading(btn, true);
+    try {
+      const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo: authRedirectUrl() });
+      if (error) throw error;
+      sentEl.hidden = false;
+    } catch (err) {
+      authShowError(errEl, authErrorText(err));
+    } finally {
+      authSetLoading(btn, false, "Envoyer le lien");
+    }
+  });
+
+  // ===== NOUVEAU MOT DE PASSE (retour du lien de réinitialisation) =====
+  AUTH_FORMS.newpassword.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("authNewPasswordError");
+    authShowError(errEl, "");
+    const password = document.getElementById("authNewPassword").value;
+    const password2 = document.getElementById("authNewPassword2").value;
+
+    if (password.length < 8) { authShowError(errEl, "Le mot de passe doit contenir au moins 8 caractères."); return; }
+    if (password !== password2) { authShowError(errEl, "Les deux mots de passe ne correspondent pas."); return; }
+
+    const btn = document.getElementById("authNewPasswordBtn");
+    authSetLoading(btn, true);
+    try {
+      const { error } = await client.auth.updateUser({ password });
+      if (error) throw error;
+      closeAuthModal();
+      showToast("Mot de passe mis à jour. Vous êtes connecté.", "success");
+    } catch (err) {
+      authShowError(errEl, authErrorText(err));
+    } finally {
+      authSetLoading(btn, false, "Mettre à jour le mot de passe");
+    }
+  });
+}
+
+initVisitorAuth();
