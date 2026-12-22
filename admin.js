@@ -45,6 +45,19 @@ function saveBooks(list) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
   } catch (e) {
+    // Quota localStorage probable (PDF/images base64) : réessayer sans les
+    // champs lourds — le cloud Supabase reste la source de vérité.
+    if (supabaseClient) {
+      try {
+        const light = list.map(b => {
+          const c = { ...b };
+          delete c.pdfData; delete c.pages; delete c.content;
+          return c;
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(light));
+        return;
+      } catch (e2) {}
+    }
     showToast("Erreur lors de la sauvegarde locale.", "error");
   }
 }
@@ -57,6 +70,56 @@ function generateId() {
     return id;
   } catch (e) {
     return "LIV-" + Date.now();
+  }
+}
+
+/* -------------------------------------------------------------------------
+   3b) VUE FUSIONNÉE DES LIVRES (localStorage + cloud Supabase)
+   Le site public lit le catalogue cloud : l'admin doit refléter la même
+   source, sinon les livres enregistrés dans Supabase (mais absents du
+   localStorage, ex. quota dépassé) n'apparaissent pas dans la gestion.
+   ------------------------------------------------------------------------- */
+let _adminBooksCache = null;
+
+function mapCloudBookAdmin(r) {
+  return {
+    id: r.biblio_id || r.id,
+    isbn: r.isbn || "",
+    title: r.title || "",
+    author: r.author || "",
+    category: r.category || "",
+    year: r.year ?? null,
+    language: r.language || "",
+    description: r.description || "",
+    maxCopies: r.max_copies ?? 1,
+    copies: r.copies ?? 1,
+    cover: r.cover_url || "",
+    contentType: r.content_type || "text",
+    content: r.content || "",
+    pdfData: r.pdf_data || undefined,
+    pdfUrl: r.file_url || undefined,
+    pages: r.pages || undefined
+  };
+}
+
+const ADMIN_CLOUD_COLS = "biblio_id,isbn,title,author,category,year,language,description,max_copies,copies,cover_url,content_type,content,pdf_data,pages,file_url";
+
+/** Livres admin = localStorage ∪ cloud Supabase (le cloud écrase les doublons) */
+async function loadAdminBooks() {
+  const local = loadBooks();
+  if (!supabaseClient) { _adminBooksCache = local; return local; }
+  try {
+    const { data, error } = await supabaseClient.from("books")
+      .select(ADMIN_CLOUD_COLS).order("created_at", { ascending: true });
+    if (error) { _adminBooksCache = local; return local; }
+    const cloud = (data || []).map(mapCloudBookAdmin).filter(b => b.id && b.title);
+    const map = new Map(local.map(b => [b.id, b]));
+    cloud.forEach(b => map.set(b.id, b));
+    _adminBooksCache = [...map.values()];
+    return _adminBooksCache;
+  } catch (e) {
+    _adminBooksCache = local;
+    return local;
   }
 }
 
@@ -281,8 +344,8 @@ function initNav() {
 /* -------------------------------------------------------------------------
    6) DASHBOARD ADMIN
    ------------------------------------------------------------------------- */
-function renderDashboardView() {
-  books = loadBooks();
+async function renderDashboardView() {
+  books = await loadAdminBooks();
   const totalBooks = books.length;
   const totalCopies = books.reduce((s, b) => s + (parseInt(b.maxCopies, 10) || 1), 0);
   const hasReadableContent = (b) => {
@@ -1248,7 +1311,7 @@ function updateCoverPreview(src) {
 
 // Ouvre la modale d'édition rapide (titre / auteur / catégorie)
 function editBookInForm(bookId) {
-  books = loadBooks();
+  books = _adminBooksCache || loadBooks();
   const book = books.find(b => b.id === bookId);
   if (!book) return;
 
@@ -1285,8 +1348,8 @@ function initManageBooks() {
   document.getElementById("manageDeleteAllBtn")?.addEventListener("click", askDeleteAllBooks);
 }
 
-function renderManageBooksTable(query = "") {
-  books = loadBooks();
+async function renderManageBooksTable(query = "") {
+  books = await loadAdminBooks();
   const tbody = document.getElementById("manageBooksTableBody");
   if (!tbody) return;
 
@@ -1336,7 +1399,7 @@ function renderManageBooksTable(query = "") {
 }
 
 function askDeleteBook(bookId) {
-  books = loadBooks();
+  books = _adminBooksCache || loadBooks();
   const book = books.find(b => b.id === bookId);
   if (!book) return;
 
@@ -1517,7 +1580,7 @@ function initContentEditor() {
   document.getElementById("editorSaveBtn")?.addEventListener("click", () => {
     if (!activeEditorBookId) return;
     const raw = document.getElementById("editorRawTextarea").value.trim();
-    books = loadBooks();
+    books = _adminBooksCache || loadBooks();
     const book = books.find(b => b.id === activeEditorBookId);
     if (!book) return;
 
@@ -1536,8 +1599,8 @@ function initContentEditor() {
   });
 }
 
-function renderContentBooksList(query = "") {
-  books = loadBooks();
+async function renderContentBooksList(query = "") {
+  books = await loadAdminBooks();
   const container = document.getElementById("contentBooksList");
   if (!container) return;
 
@@ -1574,7 +1637,7 @@ function renderContentBooksList(query = "") {
 }
 
 function openContentEditor(bookId) {
-  books = loadBooks();
+  books = _adminBooksCache || loadBooks();
   const book = books.find(b => b.id === bookId);
   if (!book) return;
 

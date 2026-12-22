@@ -376,6 +376,7 @@
             <h2 id="readerTitle">Titre du livre</h2>
             <span id="readerAuthor">Auteur</span>
           </div>
+          <button class="btn btn-reader-action reader-tools-toggle" id="readerToolsToggle" type="button" aria-expanded="false" title="Afficher les outils">Outils</button>
         </div>
 
         <div class="reader-controls">
@@ -497,6 +498,10 @@
       <footer class="reader-footer">
         <span id="readerFooterInfo">Chapitre 1 sur 3 · 0% lu</span>
         <div class="reader-footer-actions">
+          <div class="reader-footer-pager" id="readerFooterPager" hidden>
+            <button class="btn btn-reader-icon" id="readerFooterPrev" title="Page précédente">❮</button>
+            <button class="btn btn-reader-icon" id="readerFooterNext" title="Page suivante">❯</button>
+          </div>
           <button class="btn btn-ghost btn-sm" id="readerResetProgressBtn">↺ Réinitialiser ma progression</button>
         </div>
       </footer>

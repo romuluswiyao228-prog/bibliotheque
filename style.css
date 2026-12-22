@@ -1158,7 +1158,7 @@ input, select { font-family: var(--font-body); }
   align-items: center;
   justify-content: flex-start;
   overflow: auto;
-  background: #3a3a3a;
+  background: var(--reader-bg, #3a3a3a);
   position: relative;
   padding: 24px;
   box-sizing: border-box;
@@ -2526,6 +2526,11 @@ input, select { font-family: var(--font-body); }
    ========================================================================= */
 .mobile-bottom-nav { display: none; }
 
+/* Liseuse : bouton Outils et pager du bas — visibles uniquement en mobile */
+.reader-tools-toggle { display: none; }
+.reader-footer-pager { display: none; }
+.reader-footer-pager[hidden] { display: none; }
+
 @media (max-width: 768px) {
   /* --- Anti-débordement global --- */
   html, body { overflow-x: hidden; }
@@ -2744,6 +2749,25 @@ input, select { font-family: var(--font-body); }
   .reader-chapter-nav .btn { min-height: 44px; }
   .reader-floating-progress { bottom: 70px; right: 12px; }
 
+  /* --- Liseuse : en-tête compact, outils repliables --- */
+  .reader-tools-toggle { display: inline-flex; align-items: center; }
+  .reader-book-info h2 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 44vw;
+  }
+  .reader-book-info span { display: none; }
+  .reader-controls { display: none; }
+  .reader-window.tools-open .reader-controls {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .reader-window.tools-open .reader-header { align-items: flex-start; }
+  .reader-footer-pager { display: flex; gap: 6px; align-items: center; }
+  .reader-footer { padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+
   /* --- Modale de confirmation : feuille depuis le bas --- */
   .modal-overlay { place-items: end center; padding: 0; }
   .modal {
@@ -2904,3 +2928,187 @@ input, select { font-family: var(--font-body); }
 }
 .auth-link:hover { text-decoration: underline; }
 .auth-link-back { display: inline-block; margin-top: 10px; }
+
+/* =========================================================================
+   RANGÉE DE LIVRES 3D — « Ma Bibliothèque » (préfixe shelf3d-)
+   ========================================================================= */
+.personal-books-grid:has(.shelf3d-stage) {
+  display: block;
+}
+
+.shelf3d-stage {
+  position: relative;
+  height: 360px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
+  perspective: 1400px;
+  perspective-origin: 50% 55%;
+  touch-action: pan-y;
+}
+
+/* Grand titre derrière les livres */
+.shelf3d-title {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(84px, 13vw, 176px);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--color-primary);
+  opacity: 0.07;
+  white-space: nowrap;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Rangée en diagonale : départ en bas à droite, sortie en haut à gauche */
+.shelf3d-row {
+  position: absolute;
+  right: -48px;
+  bottom: 34px;
+  display: flex;
+  gap: 18px;
+  transform: rotate(14deg);
+  transform-style: preserve-3d;
+  z-index: 1;
+}
+
+/* Un volume 3D : couverture + dos + tranche */
+.shelf3d-book {
+  position: relative;
+  flex: 0 0 auto;
+  width: 96px;
+  height: 144px;
+  transform-style: preserve-3d;
+  will-change: transform;
+  cursor: pointer;
+}
+
+.shelf3d-book-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.shelf3d-face {
+  position: absolute;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Avant : couverture */
+.shelf3d-front {
+  inset: 0;
+  transform: translateZ(7px);
+  border-radius: 2px 5px 5px 2px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: inset -3px 0 6px rgba(0,0,0,0.12);
+}
+.shelf3d-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.shelf3d-cover-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  color: #fff;
+  text-align: center;
+}
+.shelf3d-fallback-deco {
+  font-family: var(--font-mono);
+  font-size: 20px;
+  opacity: 0.7;
+}
+.shelf3d-cover-fallback b {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Dos (tranche gauche, colorée par catégorie) */
+.shelf3d-spine {
+  top: 0;
+  bottom: 0;
+  left: -7px;
+  width: 14px;
+  transform: rotateY(-90deg);
+  border-radius: 2px 0 0 2px;
+  box-shadow: inset -2px 0 4px rgba(0,0,0,0.25);
+}
+
+/* Tranche des pages (bord droit) */
+.shelf3d-pages {
+  top: 1px;
+  bottom: 1px;
+  right: -7px;
+  width: 14px;
+  transform: rotateY(90deg);
+  background:
+    repeating-linear-gradient(90deg, #efe9db 0 2px, #ddd5c2 2px 3px);
+  border-radius: 0 2px 2px 0;
+}
+
+/* Dos de la couverture */
+.shelf3d-back {
+  inset: 0;
+  transform: rotateY(180deg) translateZ(7px);
+  background: #e9e2d2;
+  border-radius: 5px 2px 2px 5px;
+}
+
+/* Ombre douce sous chaque livre */
+.shelf3d-shadow {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -16px;
+  height: 20px;
+  background: radial-gradient(ellipse at center, rgba(20, 39, 34, 0.30), transparent 70%);
+  transform: translateZ(-40px);
+  pointer-events: none;
+}
+
+/* Focus clavier visible */
+.shelf3d-book:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* Mobile : scène un peu plus compacte */
+@media (max-width: 640px) {
+  .shelf3d-stage { height: 300px; }
+  .shelf3d-book { width: 84px; height: 126px; }
+  .shelf3d-row { right: -30px; bottom: 26px; gap: 14px; }
+  .shelf3d-front { transform: translateZ(6px); }
+  .shelf3d-back { transform: rotateY(180deg) translateZ(6px); }
+  .shelf3d-spine { left: -6px; width: 12px; }
+  .shelf3d-pages { right: -6px; width: 12px; }
+}
+
+/* Mouvement réduit : rangée statique, aucune animation */
+@media (prefers-reduced-motion: reduce) {
+  .shelf3d-book { will-change: auto; }
+}

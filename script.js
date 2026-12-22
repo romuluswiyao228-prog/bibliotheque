@@ -732,6 +732,12 @@ async function openReader(bookId, targetChapter = null) {
   document.getElementById("readerSearchBar").hidden = true;
   document.getElementById("readerSearchCount").textContent = "";
 
+  // Mobile : panneau Outils replié + pager du bas visible selon le mode
+  const readerWindow = document.getElementById("readerWindow");
+  readerWindow.classList.remove("tools-open");
+  document.getElementById("readerToolsToggle")?.setAttribute("aria-expanded", "false");
+  document.getElementById("readerFooterPager").hidden = (ct === "text");
+
   if (ct === "pdf") {
     openPdfReader(book, prog);
   } else if (ct === "images") {
@@ -919,13 +925,9 @@ async function openPdfReader(book, prog) {
   _pdfDoc = null;
   _pdfPagesSeen.clear();
 
-  // Aperçu instantané : la couverture s'affiche en fond pendant le chargement
+  // Fond uni : aucune image de couverture floutée derrière la page
   const pdfWrap = document.getElementById("readerPdfCanvasWrap");
-  if (pdfWrap) {
-    pdfWrap.style.backgroundImage = book.cover ? `url('${escapeAttr(book.cover)}')` : "";
-    pdfWrap.style.backgroundSize = "cover";
-    pdfWrap.style.backgroundPosition = "center";
-  }
+  if (pdfWrap) pdfWrap.style.backgroundImage = "";
 
   // Réinitialiser le canvas
   const canvas = document.getElementById("readerPdfCanvas");
@@ -991,23 +993,24 @@ async function renderPdfPage(pageNum) {
     // Attendre le prochain frame pour s'assurer que le layout est calculé
     await new Promise(r => requestAnimationFrame(r));
 
-    // Mesurer les dimensions disponibles avec fallback robuste
-    let availW = container.clientWidth - 48;
-    let availH = container.clientHeight - 48;
+    // Mesurer les dimensions disponibles : largeur utile = conteneur moins
+    // ses paddings réels (24 px desktop, 10 px mobile)
+    const padX = (parseFloat(getComputedStyle(container).paddingLeft) || 0) * 2;
+    let availW = container.clientWidth - (padX || 48);
 
     // Fallback si le conteneur n'a pas encore de dimensions
     if (availW <= 0) availW = window.innerWidth * 0.80 - 48;
-    if (availH <= 0) availH = window.innerHeight * 0.75 - 48;
 
     const raw = page.getViewport({ scale: 1 });
 
-    // Calculer l'échelle pour remplir la zone disponible
+    // Ajuster à la largeur : la page occupe toute la largeur utile (petite
+    // marge via le padding de la zone), la hauteur déborde et se fait
+    // défiler verticalement. 100 % = cette taille.
     const scaleW = availW / raw.width;
-    const scaleH = availH / raw.height;
-    const scaleToFit = Math.min(scaleW, scaleH, 2.0);
+    const baseScale = Math.min(scaleW, 3.0);
 
     // Vérification de sécurité (éviter NaN ou 0)
-    const finalScale = (isFinite(scaleToFit) && scaleToFit > 0) ? scaleToFit * _pdfZoom : _pdfZoom;
+    const finalScale = (isFinite(baseScale) && baseScale > 0) ? baseScale * _pdfZoom : _pdfZoom;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2); // résolution adaptée à l'écran, plafonnée
     const viewport = page.getViewport({ scale: finalScale });
@@ -1196,6 +1199,21 @@ function navigateSearchResult(delta) {
 }
 
 // ========== ÉVÉNEMENTS LISEUSE ==========
+// Panneau « Outils » (mobile) : déplie/replie les commandes de l'en-tête
+document.getElementById("readerToolsToggle")?.addEventListener("click", () => {
+  const w = document.getElementById("readerWindow");
+  const open = w.classList.toggle("tools-open");
+  document.getElementById("readerToolsToggle").setAttribute("aria-expanded", String(open));
+});
+
+// Pager du bas (mobile) : délègue aux boutons de pagination existants
+document.getElementById("readerFooterPrev")?.addEventListener("click", () => {
+  document.getElementById("readerPagePrev").click();
+});
+document.getElementById("readerFooterNext")?.addEventListener("click", () => {
+  document.getElementById("readerPageNext").click();
+});
+
 document.getElementById("readerCloseBtn").addEventListener("click", closeReader);
 
 document.getElementById("readerPrevChapterBtn").addEventListener("click", () => {
@@ -1608,70 +1626,168 @@ function renderPersonalView() {
   personalCategorySelect.innerHTML = `<option value="">Toutes les catégories</option>` +
     uniqueCats.map(c => `<option value="${escapeAttr(c)}" ${personalCategory === c ? 'selected' : ''}>${escapeHTML(c)}</option>`).join("");
 
-  const filtered = getPersonalFilteredBooks();
+  const filtered = getPersonalFilteredBooks().slice(0, 32);
   emptyState.hidden = filtered.length !== 0;
 
-  grid.innerHTML = filtered.map((b, idx) => {
-    const prog = allProg[b.id] || { percent: 0, isFinished: false };
-    const fav = favs.includes(b.id);
+  grid.innerHTML = filtered.length ? shelf3DStageHTML(filtered) : "";
+  initShelf3D();
+}
+
+/* ---------------------------------------------------------------------
+   10b) RANGÉE DE LIVRES 3D — « Ma Bibliothèque »
+   --------------------------------------------------------------------- */
+function shelf3DStageHTML(list) {
+  const items = list.map((b, i) => {
     const spineBg = colorForCategory(b.category);
-
-    let statusBadgeHTML = "";
-    if (prog.isFinished) {
-      statusBadgeHTML = `<span class="p-card-status-badge status-finished">✓ Lu</span>`;
-    } else if (prog.percent > 0) {
-      statusBadgeHTML = `<span class="p-card-status-badge status-reading">📖 ${prog.percent}%</span>`;
-    }
-
-    const coverMarkup = b.cover
-      ? `<img class="p-card-img" src="${escapeAttr(b.cover)}" alt="${escapeAttr(b.title)}" loading="lazy" decoding="async" width="200" height="300" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-         <div class="p-card-fallback-cover" style="background:${spineBg}; display:none;">
-           <span class="p-fallback-deco">§</span>
-           <div class="p-fallback-title">${escapeHTML(b.title)}</div>
-           <div class="p-fallback-author">${escapeHTML(b.author)}</div>
-         </div>`
-      : `<div class="p-card-fallback-cover" style="background:${spineBg};">
-           <span class="p-fallback-deco">§</span>
-           <div class="p-fallback-title">${escapeHTML(b.title)}</div>
-           <div class="p-fallback-author">${escapeHTML(b.author)}</div>
-         </div>`;
-
-    const actionLabel = prog.isFinished ? "Relire" : (prog.percent > 0 ? "Continuer" : "Lire");
-
+    const cover = b.cover
+      ? `<img class="shelf3d-cover-img" src="${escapeAttr(b.cover)}" alt="" loading="lazy" decoding="async" onerror="this.remove()" />`
+      : "";
     return `
-      <div class="personal-book-card" style="--i:${idx}" data-id="${b.id}">
-        <div class="p-card-cover-wrap">
-          ${coverMarkup}
-          <button class="btn-fav ${fav ? 'active' : ''}" data-action="favorite" data-id="${b.id}" title="${fav ? 'Retirer des favoris' : 'Ajouter aux favoris'}">
-            ${fav ? '❤️' : '🤍'}
-          </button>
-          ${statusBadgeHTML}
-        </div>
-        <div class="p-card-body">
-          <h3 class="p-card-title" title="${escapeAttr(b.title)}">
-            ${escapeHTML(b.title)}
-            ${contentTypeBadge(b)}
-          </h3>
-          <span class="p-card-author">${escapeHTML(b.author)}</span>
-          <span class="p-card-category">${escapeHTML(b.category)}</span>
-
-          <div class="p-card-progress-section">
-            <div class="p-card-progress-bar">
-              <div class="fill ${prog.isFinished ? 'finished' : ''}" style="width:${prog.percent || 0}%"></div>
+      <div class="shelf3d-book" data-id="${escapeAttr(b.id)}" role="button" tabindex="0"
+           aria-label="${escapeAttr(b.title)}" style="--i:${i}">
+        <div class="shelf3d-shadow" aria-hidden="true"></div>
+        <div class="shelf3d-book-inner">
+          <div class="shelf3d-face shelf3d-back"></div>
+          <div class="shelf3d-face shelf3d-spine" style="background:${spineBg}"></div>
+          <div class="shelf3d-face shelf3d-pages"></div>
+          <div class="shelf3d-face shelf3d-front">
+            <div class="shelf3d-cover-fallback" style="background:${spineBg}">
+              <span class="shelf3d-fallback-deco">§</span>
+              <b>${escapeHTML(b.title)}</b>
             </div>
-            <div class="p-card-progress-text">
-              <span>${prog.isFinished ? 'Terminé' : (prog.percent > 0 ? 'En cours' : 'Non commencé')}</span>
-              <b>${prog.percent || 0}%</b>
-            </div>
-          </div>
-
-          <div class="p-card-actions">
-            <button class="btn btn-primary btn-sm" data-action="read" data-id="${b.id}">${actionLabel}</button>
+            ${cover}
           </div>
         </div>
-      </div>
-    `;
+      </div>`;
   }).join("");
+  return `<div class="shelf3d-stage">
+    <div class="shelf3d-title" aria-hidden="true">Ma Bibliothèque</div>
+    <div class="shelf3d-row">${items}</div>
+  </div>`;
+}
+
+const _shelf3d = {
+  stage: null, books: [], raf: 0, t: 0, last: 0,
+  tx: 0, ty: 0, mx: 0, my: 0, inside: false, auto: false, touching: false,
+  rowW: 0, stageH: 0
+};
+
+function initShelf3D() {
+  const stage = document.querySelector("#personalBooksGrid .shelf3d-stage");
+  _shelf3d.stage = stage || null;
+  _shelf3d.books = stage ? [...stage.querySelectorAll(".shelf3d-book")] : [];
+  if (!stage || !_shelf3d.books.length) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+  // Mesures une seule fois : la scène est stable tant qu'elle est affichée
+  const stageRect = stage.getBoundingClientRect();
+  if (!stageRect.width) return; // vue masquée : sera réinitialisée à l'affichage
+  const row = stage.querySelector(".shelf3d-row");
+  _shelf3d.rowW = row ? row.getBoundingClientRect().width : stageRect.width;
+  _shelf3d.stageH = stageRect.height;
+  _shelf3d.books.forEach(el => {
+    const r = el.getBoundingClientRect();
+    el._bx = (r.left + r.width / 2) - stageRect.left;
+    el._by = (r.top + r.height / 2) - stageRect.top;
+    el._lift = 0;
+    el._vel = 0;
+  });
+  _shelf3d.auto = window.matchMedia("(hover: none)").matches;
+  _shelf3d.mx = _shelf3d.stageH; _shelf3d.my = _shelf3d.stageH; // curseur "hors zone" par défaut
+  _shelf3d.last = 0;
+
+  stage.addEventListener("mousemove", (e) => {
+    const r = stage.getBoundingClientRect();
+    _shelf3d.tx = e.clientX - r.left;
+    _shelf3d.ty = e.clientY - r.top;
+    _shelf3d.inside = true;
+    shelf3dEnsureLoop();
+  });
+  stage.addEventListener("mouseleave", () => {
+    _shelf3d.inside = false;
+    shelf3dEnsureLoop();
+  });
+  stage.addEventListener("touchmove", (e) => {
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    const r = stage.getBoundingClientRect();
+    _shelf3d.tx = t.clientX - r.left;
+    _shelf3d.ty = t.clientY - r.top;
+    _shelf3d.inside = true;
+    _shelf3d.touching = true;
+    shelf3dEnsureLoop();
+  }, { passive: true });
+  stage.addEventListener("touchend", () => { _shelf3d.touching = false; });
+  stage.addEventListener("touchcancel", () => { _shelf3d.touching = false; });
+
+  // Accessibilité clavier : Entrée / Espace = même action que le clic
+  stage.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const b = e.target.closest(".shelf3d-book");
+    if (b) { e.preventDefault(); openReader(b.dataset.id); }
+  });
+}
+
+function shelf3dEnsureLoop() {
+  if (_shelf3d.raf || !_shelf3d.stage) return;
+  _shelf3d.raf = requestAnimationFrame(shelf3dTick);
+}
+
+const SHELF3D_BASE = "rotateX(10deg) rotateY(-25deg)";
+
+function shelf3dTick(now) {
+  const dt = Math.min(0.05, (_shelf3d.last ? (now - _shelf3d.last) / 1000 : 0.016));
+  _shelf3d.last = now;
+  _shelf3d.t += dt;
+
+  const stage = _shelf3d.stage;
+  if (!stage || !document.body.contains(stage)) {
+    _shelf3d.raf = 0; _shelf3d.stage = null; _shelf3d.last = 0;
+    return;
+  }
+
+  // Position du curseur : souris réelle, tactile, ou vague automatique (mobile)
+  let cx = -9999, cy = -9999;
+  if (_shelf3d.inside) {
+    cx = _shelf3d.tx; cy = _shelf3d.ty;
+  } else if (_shelf3d.auto && !_shelf3d.touching) {
+    cx = _shelf3d.rowW * (0.5 + 0.5 * Math.sin(_shelf3d.t * 0.55));
+    cy = _shelf3d.stageH * 0.55;
+  }
+  // Lerp pour la fluidité
+  const lerpK = Math.min(1, dt * 10);
+  _shelf3d.mx += (cx - _shelf3d.mx) * lerpK;
+  _shelf3d.my += (cy - _shelf3d.my) * lerpK;
+
+  const SIGMA = 110; // rayon de la vague en px
+  const K = 170, C = 14; // ressort : raideur / amortissement (léger rebond)
+  let alive = false;
+
+  for (const el of _shelf3d.books) {
+    const dx = el._bx - _shelf3d.mx;
+    const dy = el._by - _shelf3d.my;
+    const g = Math.exp(-(dx * dx + dy * dy * 0.5) / (2 * SIGMA * SIGMA));
+    const target = (_shelf3d.inside || (_shelf3d.auto && !_shelf3d.touching)) ? g : 0;
+
+    el._vel += ((target - el._lift) * K - el._vel * C) * dt;
+    el._lift += el._vel * dt;
+    const l = Math.max(0, Math.min(1.2, el._lift));
+
+    el.style.transform =
+      `translateY(${-l * 42}px) translateZ(${l * 150}px) ` +
+      `rotateX(${10 - l * 6}deg) rotateY(${-25 + l * 20}deg) scale(${1 + l * 0.14})`;
+
+    if (l > 0.004 || Math.abs(el._vel) > 0.004) alive = true;
+  }
+
+  if (alive || _shelf3d.inside) {
+    _shelf3d.raf = requestAnimationFrame(shelf3dTick);
+  } else {
+    // Livre retombés : remise au style de base et arrêt de la boucle
+    for (const el of _shelf3d.books) { el.style.transform = SHELF3D_BASE; el._lift = 0; el._vel = 0; }
+    _shelf3d.raf = 0;
+    _shelf3d.last = 0;
+  }
 }
 
 // Délégation d'événements pour la grille personnelle
@@ -1690,7 +1806,7 @@ document.getElementById("personalBooksGrid").addEventListener("click", (e) => {
     return;
   }
 
-  const card = e.target.closest(".personal-book-card");
+  const card = e.target.closest(".personal-book-card, .shelf3d-book");
   if (card && !e.target.closest("button")) {
     openReader(card.dataset.id);
   }
@@ -2875,7 +2991,7 @@ window.addEventListener("resize", debounce(() => {
 // Préchargement anticipé du PDF au survol de n'importe quelle carte livre
 // (le carrousel gère déjà son propre survol avec un délai de 200 ms)
 document.addEventListener("pointerover", (e) => {
-  const el = e.target.closest(".personal-book-card, .book-grid-card, .book-list-row, .profile-read-item, .profile-fav-card, .carousel-mini-card");
+  const el = e.target.closest(".personal-book-card, .book-grid-card, .book-list-row, .profile-read-item, .profile-fav-card, .carousel-mini-card, .shelf3d-book");
   if (!el || !el.dataset.id) return;
   const b = books.find(x => x.id === el.dataset.id);
   if (b) prefetchBookPdf(b);
