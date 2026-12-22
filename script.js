@@ -121,9 +121,9 @@ function toggleFavorite(bookId) {
 function loadReaderSettings() {
   try {
     const raw = localStorage.getItem(READER_SETTINGS_KEY);
-    return raw ? JSON.parse(raw) : { theme: "sepia", fontSize: 18, fontSerif: true };
+    return raw ? JSON.parse(raw) : { theme: "auto", fontSize: 18, fontSerif: true };
   } catch (e) {
-    return { theme: "sepia", fontSize: 18, fontSerif: true };
+    return { theme: "auto", fontSize: 18, fontSerif: true };
   }
 }
 
@@ -541,6 +541,72 @@ if (topnavEl && topnavBurger) {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTopnavMenu(); });
 }
 
+// ---------- Sélecteur de thème du site (espace public uniquement) ----------
+const SITE_THEMES = ["classique", "sombre", "blanc", "marron"];
+const SITE_THEME_KEY = "biblio_theme";
+
+function currentSiteTheme() {
+  const t = document.documentElement.dataset.theme;
+  return SITE_THEMES.includes(t) ? t : "classique";
+}
+
+function markThemeOption(theme) {
+  document.querySelectorAll(".topnav-theme-opt").forEach((opt) => {
+    opt.classList.toggle("active", opt.dataset.theme === theme);
+  });
+}
+
+function applySiteTheme(theme, { persist = true, syncProfile = true } = {}) {
+  if (!SITE_THEMES.includes(theme)) theme = "classique";
+  document.documentElement.dataset.theme = theme;
+  markThemeOption(theme);
+  if (persist) {
+    try { localStorage.setItem(SITE_THEME_KEY, theme); } catch (e) {}
+  }
+  // Utilisateur connecté : le choix suit le profil (table profiles.theme)
+  if (syncProfile && _authUser) {
+    const client = getSupabaseClient && getSupabaseClient();
+    if (client) {
+      client.from("profiles").upsert({ id: _authUser.id, theme })
+        .then(() => {})
+        .catch(() => {});
+    }
+  }
+}
+
+function initSiteThemePicker() {
+  const wrap = document.getElementById("topnavTheme");
+  const btn = document.getElementById("topnavThemeBtn");
+  if (!wrap || !btn) return;
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = wrap.classList.toggle("open");
+    btn.setAttribute("aria-expanded", String(open));
+  });
+  wrap.addEventListener("click", (e) => {
+    const opt = e.target.closest(".topnav-theme-opt");
+    if (opt) {
+      applySiteTheme(opt.dataset.theme);
+      wrap.classList.remove("open");
+      btn.setAttribute("aria-expanded", "false");
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (wrap.classList.contains("open") && !e.target.closest("#topnavTheme")) {
+      wrap.classList.remove("open");
+      btn.setAttribute("aria-expanded", "false");
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && wrap.classList.contains("open")) {
+      wrap.classList.remove("open");
+      btn.setAttribute("aria-expanded", "false");
+    }
+  });
+  markThemeOption(currentSiteTheme());
+}
+initSiteThemePicker();
+
 // ---------- Navigation mobile : barre basse + feuille « Plus » ----------
 const mobileBottomNav = document.getElementById("mobileBottomNav");
 const mobileMoreSheet = document.getElementById("mobileMoreSheet");
@@ -727,7 +793,7 @@ const readerScrollArea = document.getElementById("readerScrollArea");
 let readerSettings = loadReaderSettings();
 
 function applyReaderSettings() {
-  readerWindow.className = `reader-window theme-${readerSettings.theme || 'sepia'}`;
+  readerWindow.className = `reader-window theme-${readerSettings.theme || 'auto'}`;
   document.querySelectorAll(".theme-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.theme === readerSettings.theme);
   });
@@ -3319,6 +3385,18 @@ async function refreshAuthDisplayName() {
   updateAuthButton();
 }
 
+/** Restaure le thème enregistré dans profiles.theme (sinon localStorage) */
+async function syncThemeFromProfile(client) {
+  if (!_authUser || !client) return;
+  try {
+    const { data } = await client.from("profiles")
+      .select("theme").eq("id", _authUser.id).maybeSingle();
+    if (data && SITE_THEMES.includes(data.theme)) {
+      applySiteTheme(data.theme, { persist: true, syncProfile: false });
+    }
+  } catch (e) { /* colonne theme absente ou profil indisponible */ }
+}
+
 function initVisitorAuth() {
   const client = getSupabaseClient();
   if (!client || !authSidebarBtn) {
@@ -3330,6 +3408,7 @@ function initVisitorAuth() {
   client.auth.getSession().then(({ data }) => {
     _authUser = (data && data.session && data.session.user) || null;
     refreshAuthDisplayName();
+    syncThemeFromProfile(client);
   }).catch(() => {});
 
   client.auth.onAuthStateChange((event, session) => {
@@ -3339,6 +3418,7 @@ function initVisitorAuth() {
       openAuthModal("newpassword");
     }
     refreshAuthDisplayName();
+    if (_authUser) syncThemeFromProfile(client);
   });
 
   // Bouton sidebar : ouvre la modale ou déconnecte

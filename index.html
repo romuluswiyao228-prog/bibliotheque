@@ -6,6 +6,11 @@
   <title>Bibliothèque — Gestion des livres</title>
   <meta name="description" content="Bibliothèque numérique — Gérez, lisez et empruntez vos livres en ligne." />
 
+  <!-- Thème sauvegardé appliqué avant le premier rendu (évite le flash) -->
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem("biblio_theme") || "classique"; } catch (e) {}
+  </script>
+
   <!-- Polices Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
@@ -71,6 +76,18 @@
             <span id="sidebarReadCount">0 livre lu</span>
           </span>
         </button>
+
+        <!-- Sélecteur de thème -->
+        <div class="topnav-theme" id="topnavTheme">
+          <button class="topnav-theme-btn" id="topnavThemeBtn" type="button"
+                  aria-expanded="false" aria-haspopup="true" title="Thème d'affichage" aria-label="Choisir le thème">🎨</button>
+          <div class="topnav-theme-menu" id="topnavThemeMenu" role="menu">
+            <button class="topnav-theme-opt" data-theme="classique" type="button" role="menuitem"><span class="theme-dot" style="background:#B8874A"></span>Classique</button>
+            <button class="topnav-theme-opt" data-theme="sombre" type="button" role="menuitem"><span class="theme-dot" style="background:#3A6355"></span>Sombre</button>
+            <button class="topnav-theme-opt" data-theme="blanc" type="button" role="menuitem"><span class="theme-dot" style="background:#1F5C48"></span>Blanc</button>
+            <button class="topnav-theme-opt" data-theme="marron" type="button" role="menuitem"><span class="theme-dot" style="background:#A85E2A"></span>Marron chaud</button>
+          </div>
+        </div>
 
         <button class="nav-btn auth-sidebar-btn" id="authSidebarBtn" type="button">
           <span class="nav-ico">👤</span> <span id="authSidebarBtnLabel">Se connecter</span>
@@ -367,7 +384,7 @@
 
   <!-- ============ LISEUSE E-READER UNIVERSELLE ============ -->
   <div class="reader-overlay" id="readerOverlay" hidden>
-    <div class="reader-window theme-sepia" id="readerWindow">
+    <div class="reader-window theme-auto" id="readerWindow">
       <header class="reader-header">
         <div class="reader-header-left">
           <button class="btn btn-reader-action" id="readerCloseBtn" title="Fermer la liseuse (Échap)">
@@ -403,7 +420,8 @@
 
           <!-- Thèmes (mode texte seulement) -->
           <div class="reader-control-group" id="readerThemeControls">
-            <button class="btn btn-reader-icon theme-btn active" data-theme="sepia" title="Thème Sépia">📜</button>
+            <button class="btn btn-reader-icon theme-btn active" data-theme="auto" title="Thème automatique (suit le site)">🖥️</button>
+            <button class="btn btn-reader-icon theme-btn" data-theme="sepia" title="Thème Sépia">📜</button>
             <button class="btn btn-reader-icon theme-btn" data-theme="light" title="Thème Clair">☀️</button>
             <button class="btn btn-reader-icon theme-btn" data-theme="dark" title="Thème Sombre">🌙</button>
           </div>
