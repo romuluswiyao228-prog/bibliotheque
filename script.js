@@ -1705,7 +1705,7 @@ const _shelf3d = {
   tx: 0, ty: 0, mx: 0, my: 0, inside: false, auto: false, touching: false,
   scroll: 0, period: 1, stageLeft: 0, stageTop: 0, stageH: 0,
   hoverPause: false, touchPause: false, dragging: false, justDragged: false,
-  reduced: false
+  reduced: false, vel: 0, resumeIn: 0, lastMoveX: 0, lastMoveT: 0
 };
 
 const SHELF3D_GAP = 26; // doit correspondre au gap de .shelf3d-track / .shelf3d-set
@@ -1805,12 +1805,17 @@ function initShelf3D() {
     if (e.target.closest(".shelf3d-book")) _shelf3d.touchPause = true;
   }, { passive: true });
 
-  // Défilement manuel (drag) — seul mode si prefers-reduced-motion
-  let dragX = 0, dragScroll = 0, dragging = false;
+  // Défilement manuel (drag) — seul mode si prefers-reduced-motion.
+  // setPointerCapture redirige le « click » vers le stage : on mémorise donc
+  // le livre sous le doigt/souris au pointerdown et on ouvre au pointerup
+  // si le déplacement est resté sous le seuil de glissement.
+  let dragX = 0, dragScroll = 0, dragging = false, dragBook = null;
   const endDrag = () => {
     if (!dragging) return;
     dragging = false;
     _shelf3d.dragging = false;
+    _shelf3d.resumeIn = 2; // le défilement auto reprend ~2 s après le relâchement
+    stage.classList.remove("dragging");
     if (track) track.style.transform = `translateX(${-_shelf3d.scroll}px)`;
     if (reduced) {
       _shelf3d.raf = 0;
@@ -1822,27 +1827,47 @@ function initShelf3D() {
     dragging = true;
     _shelf3d.dragging = true;
     _shelf3d.justDragged = false;
+    _shelf3d.vel = 0;
+    _shelf3d.lastMoveT = 0;
     dragX = e.clientX;
     dragScroll = _shelf3d.scroll;
+    dragBook = e.target.closest(".shelf3d-book");
+    stage.classList.add("dragging");
     try { stage.setPointerCapture(e.pointerId); } catch (err) {}
     shelf3dEnsureLoop();
   });
   stage.addEventListener("pointermove", (e) => {
     if (!dragging) return;
+    const now = e.timeStamp || performance.now();
     const dx = e.clientX - dragX;
     if (Math.abs(dx) > 6) _shelf3d.justDragged = true;
+    // Vitesse instantanée -> inertie au relâchement
+    if (_shelf3d.lastMoveT) {
+      const dms = Math.max(1, now - _shelf3d.lastMoveT);
+      const instV = -((e.clientX - _shelf3d.lastMoveX) / dms) * 1000;
+      _shelf3d.vel = _shelf3d.vel * 0.65 + instV * 0.35;
+    }
+    _shelf3d.lastMoveX = e.clientX;
+    _shelf3d.lastMoveT = now;
     _shelf3d.scroll =
       (((dragScroll - dx) % _shelf3d.period) + _shelf3d.period) % _shelf3d.period;
     if (track) track.style.transform = `translateX(${-_shelf3d.scroll}px)`;
   });
-  stage.addEventListener("pointerup", endDrag);
+  stage.addEventListener("pointerup", () => {
+    if (!dragging) return;
+    // Clic (déplacement < 6 px) : ouvre le livre sur lequel on a appuyé,
+    // même s'il était soulevé ou en mouvement.
+    if (!_shelf3d.justDragged && dragBook) shelf3dOpenBook(dragBook.dataset.id);
+    endDrag();
+  });
   stage.addEventListener("pointercancel", endDrag);
+  stage.addEventListener("dragstart", (e) => e.preventDefault());
 
   // Accessibilité clavier : Entrée / Espace = même action que le clic
   stage.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     const b = e.target.closest(".shelf3d-book");
-    if (b) { e.preventDefault(); openReader(b.dataset.id); }
+    if (b) { e.preventDefault(); shelf3dOpenBook(b.dataset.id); }
   });
 
   shelf3dEnsureLoop();
@@ -1851,6 +1876,20 @@ function initShelf3D() {
 function shelf3dEnsureLoop() {
   if (_shelf3d.raf || !_shelf3d.stage) return;
   _shelf3d.raf = requestAnimationFrame(shelf3dTick);
+}
+
+/** Ouvre la liseuse depuis la rangée 3D, avec garde « aucun contenu »
+    (même critère que le bouton Lire de la fiche livre). */
+async function shelf3dOpenBook(bookId) {
+  const book = books.find(b => b.id === bookId);
+  if (!book) return;
+  await ensureBookHeavyContent(book);
+  const hasContent = !!(book.content || book.pdfData || book.pdfUrl || (book.pages && book.pages.length));
+  if (!hasContent) {
+    showToast("Aucun contenu disponible pour cet ouvrage.", "info");
+    return;
+  }
+  openReader(bookId);
 }
 
 function shelf3dTick(now) {
@@ -1866,9 +1905,21 @@ function shelf3dTick(now) {
   const track = _shelf3d.track;
   const period = _shelf3d.period || 1;
 
-  // Défilement automatique le long de la diagonale (léger, ~45 px/s)
-  if (!_shelf3d.reduced && !_shelf3d.hoverPause && !_shelf3d.touchPause && !_shelf3d.dragging) {
-    _shelf3d.scroll = (_shelf3d.scroll + 45 * dt) % period;
+  // Défilement : automatique (~45 px/s), inertie après un drag, puis reprise
+  // ~2 s après le relâchement ; pause au survol d'un livre ou au toucher.
+  if (!_shelf3d.reduced) {
+    if (_shelf3d.dragging) {
+      // position pilotée directement par le pointermove
+    } else if (Math.abs(_shelf3d.vel) > 2) {
+      _shelf3d.scroll = (_shelf3d.scroll + _shelf3d.vel * dt + period) % period;
+      _shelf3d.vel *= Math.exp(-3.2 * dt);
+    } else {
+      _shelf3d.vel = 0;
+      if (!_shelf3d.hoverPause && !_shelf3d.touchPause && _shelf3d.resumeIn <= 0) {
+        _shelf3d.scroll = (_shelf3d.scroll + 45 * dt) % period;
+      }
+    }
+    if (_shelf3d.resumeIn > 0) _shelf3d.resumeIn -= dt;
   }
   if (track) track.style.transform = `translateX(${-_shelf3d.scroll}px)`;
 
@@ -1955,7 +2006,8 @@ document.getElementById("personalBooksGrid").addEventListener("click", (e) => {
 
   const card = e.target.closest(".personal-book-card, .shelf3d-book");
   if (card && !e.target.closest("button")) {
-    openReader(card.dataset.id);
+    if (card.classList.contains("shelf3d-book")) shelf3dOpenBook(card.dataset.id);
+    else openReader(card.dataset.id);
   }
 });
 

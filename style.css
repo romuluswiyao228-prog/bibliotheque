@@ -2958,8 +2958,13 @@ input, select { font-family: var(--font-body); }
   overflow: hidden;
   perspective: 1400px;
   perspective-origin: 50% 50%;
-  touch-action: pan-y;
+  touch-action: pan-y; /* le scroll vertical de la page reste possible hors rangée */
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
 }
+.shelf3d-stage.dragging,
+.shelf3d-stage.dragging .shelf3d-book { cursor: grabbing; }
 
 /* Grand titre derrière les livres, discret */
 .shelf3d-title {
@@ -3017,7 +3022,7 @@ input, select { font-family: var(--font-body); }
   --t: 22px;
   transform-style: preserve-3d;
   will-change: transform;
-  cursor: pointer;
+  cursor: grab;
 }
 
 .shelf3d-book-inner {
@@ -3048,6 +3053,9 @@ input, select { font-family: var(--font-body); }
   height: 100%;
   object-fit: cover;
   display: block;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .shelf3d-cover-fallback {
   position: absolute;
