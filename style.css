@@ -3547,3 +3547,108 @@ input, select { font-family: var(--font-body); }
 :where(html[data-theme]) body, :where(html[data-theme]) body * {
   transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
+
+/* =========================================================================
+   RESPONSIVE — TABLETTE (601–1024 px) : rien ne change au-delà de 1024 px
+   ========================================================================= */
+@media (min-width: 601px) and (max-width: 1024px) {
+  .main { padding: calc(64px + 20px) 24px 48px; }
+  .grid-cards { grid-template-columns: repeat(2, 1fr); }
+  .profile-stats-row { grid-template-columns: repeat(2, 1fr); }
+  .profile-form-grid { grid-template-columns: 1fr 1fr; }
+  /* Tableaux : défilement horizontal interne, jamais de coupure de page */
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .book-table { min-width: 680px; }
+  /* Liseuse tablette : outils sur une ligne (scroll interne), page large centrée */
+  .reader-window { width: 100%; height: 96vh; height: 96dvh; }
+  .reader-controls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .reader-controls::-webkit-scrollbar { display: none; }
+  .reader-article { max-width: 72ch; }
+}
+
+/* =========================================================================
+   RESPONSIVE — TÉLÉPHONE (≤ 600 px)
+   ========================================================================= */
+@media (max-width: 600px) {
+  .app { min-height: 100vh; min-height: 100dvh; }
+  .main {
+    padding: calc(64px + env(safe-area-inset-top) + 12px) 14px calc(96px + env(safe-area-inset-bottom));
+  }
+  /* Topnav : espace pour l'encoche */
+  .topnav { height: calc(64px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+
+  /* Typographie fluide */
+  .panel-head h2, .view h2 { font-size: clamp(17px, 5.4vw, 22px); }
+  .personal-hero-text h2 { font-size: clamp(19px, 6vw, 26px); }
+  .profile-hero-text h2 { font-size: clamp(20px, 6.4vw, 28px); }
+  .resume-content h3 { font-size: clamp(15px, 4.6vw, 18px); }
+
+  /* Panneaux & grilles */
+  .panel { padding: 16px 14px; }
+  .grid-cards { grid-template-columns: 1fr; }
+  .profile-stats-row { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .profile-form-grid { grid-template-columns: 1fr; }
+  .form-actions .btn, .profile-form .btn { width: 100%; }
+
+  /* Filtres : une ligne défilable, recherche/filtres empilés pleine largeur */
+  .panel-head-row { flex-direction: column; align-items: stretch; gap: 10px; }
+  .filter-pills {
+    flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    scrollbar-width: none; padding-bottom: 4px; margin: 0 -4px; padding-left: 4px; padding-right: 4px;
+  }
+  .filter-pills::-webkit-scrollbar { display: none; }
+  .pill-btn { flex-shrink: 0; }
+  .toolbar { display: flex; flex-direction: column; gap: 8px; }
+  .toolbar input, .toolbar select { width: 100%; }
+  .personal-stats-pills { flex-wrap: wrap; gap: 6px; }
+  .personal-stats-pills .personal-stat-pill { font-size: 12px; padding: 6px 10px; }
+  .books-search-bar { flex-direction: column; }
+  .books-search-bar input[type="search"], .books-search-bar select { width: 100%; min-width: 0; }
+  .books-category-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+  .books-category-pills::-webkit-scrollbar { display: none; }
+  .cat-pill { flex-shrink: 0; }
+
+  /* Hero profil : contenu compact */
+  .profile-hero-content { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .profile-avatar { width: 64px; height: 64px; font-size: 30px; }
+  .profile-bio-display { font-size: 13px; }
+
+  /* Tableau « Derniers livres » → cartes empilées (libellés via data-label) */
+  .book-table, .book-table thead, .book-table tbody, .book-table tr, .book-table td { display: block; width: 100%; }
+  .book-table thead { display: none; }
+  .book-table tr {
+    border: 1px solid var(--color-border); border-radius: var(--radius-md);
+    background: var(--color-surface); padding: 10px 12px; margin-bottom: 12px;
+  }
+  .book-table td { border: none; padding: 4px 0; display: flex; gap: 8px; align-items: baseline; }
+  .book-table td::before {
+    content: attr(data-label);
+    flex: 0 0 86px; font-size: 10.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted);
+  }
+  .book-table td:first-child::before, .book-table td:empty::before { display: none; }
+
+  /* Rangée 3D : livres ~44 % de la largeur écran */
+  .shelf3d-book { width: clamp(140px, 44vw, 200px); }
+  .shelf3d-stage { height: max(460px, calc(100dvh - 280px)); }
+
+  /* Liseuse : plein écran, hauteur dvh (100vh en repli) */
+  .reader-window { width: 100%; height: 100vh; height: 100dvh; border-radius: 0; }
+
+  /* Modales & auth : feuille montante plein écran, défilable */
+  .modal-overlay { align-items: flex-end; padding: 0; }
+  .modal-overlay .modal {
+    width: 100%; max-width: 100%;
+    max-height: 92dvh; max-height: 92vh;
+    border-radius: 16px 16px 0 0;
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .modal input, .modal select, .modal textarea { font-size: 16px; }
+
+  /* Fiche livre : occupe tout l'écran */
+  .book-detail-panel { width: 100%; max-width: 100%; border-radius: 0; height: 100%; }
+
+  /* Champs : 16 px partout (anti-zoom iOS) */
+  input, select, textarea { font-size: 16px; }
+}

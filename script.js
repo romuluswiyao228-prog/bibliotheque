@@ -607,6 +607,32 @@ function initSiteThemePicker() {
 }
 initSiteThemePicker();
 
+// ---------- Mobile : libellés de colonnes (data-label) + lazy loading ----------
+(function enhanceMobileRendering() {
+  function labelTable(table) {
+    const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+    if (!heads.length) return;
+    table.querySelectorAll("tbody tr").forEach((tr) => {
+      [...tr.children].forEach((td, i) => { if (heads[i]) td.dataset.label = heads[i]; });
+    });
+  }
+  function handleNode(n) {
+    if (!n || n.nodeType !== 1) return;
+    const t = n.matches && n.matches(".book-table")
+      ? n
+      : (n.closest ? n.closest(".book-table") : null);
+    if (t) labelTable(t);
+    if (n.querySelectorAll) {
+      n.querySelectorAll("img:not([loading])").forEach((img) => { img.loading = "lazy"; });
+    }
+  }
+  document.querySelectorAll(".book-table").forEach(labelTable);
+  document.querySelectorAll("img:not([loading])").forEach((img) => { img.loading = "lazy"; });
+  new MutationObserver((muts) => {
+    muts.forEach((m) => m.addedNodes.forEach(handleNode));
+  }).observe(document.body, { childList: true, subtree: true });
+})();
+
 // ---------- Navigation mobile : barre basse + feuille « Plus » ----------
 const mobileBottomNav = document.getElementById("mobileBottomNav");
 const mobileMoreSheet = document.getElementById("mobileMoreSheet");
