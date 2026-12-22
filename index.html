@@ -24,8 +24,8 @@
   <!-- ============ STRUCTURE GÉNÉRALE ============ -->
   <div class="app">
 
-    <!-- ---------- SIDEBAR / NAVIGATION ---------- -->
-    <aside class="sidebar">
+    <!-- ---------- BARRE DE NAVIGATION SUPÉRIEURE ---------- -->
+    <header class="topnav" id="topnav">
       <div class="brand">
         <span class="brand-mark">§</span>
         <div class="brand-text">
@@ -34,48 +34,49 @@
         </div>
       </div>
 
-      <!-- Profil utilisateur mini-carte -->
-      <div class="sidebar-profile" id="sidebarProfile">
-        <div class="sidebar-avatar" id="sidebarAvatar">👤</div>
-        <div class="sidebar-profile-info">
-          <strong id="sidebarName">Mon Profil</strong>
-          <span id="sidebarReadCount">0 livres lus</span>
-        </div>
-        <button class="sidebar-profile-edit-btn" data-view="profile" title="Modifier mon profil">✎</button>
-      </div>
+      <button class="topnav-burger" id="topnavBurger" type="button"
+              aria-expanded="false" aria-controls="topnavMenu" aria-label="Ouvrir le menu">☰</button>
 
-      <nav class="nav" id="mainNav">
-        <span class="nav-indicator" aria-hidden="true"></span>
-        <button class="nav-btn active" data-view="dashboard">
-          <span class="nav-ico">⌂</span> Tableau de bord
-        </button>
-        <button class="nav-btn" data-view="personal">
-          <span class="nav-ico">📚</span> Ma Bibliothèque
-        </button>
-        <button class="nav-btn" data-view="profile">
-          <span class="nav-ico">👤</span> Mon Profil
-        </button>
-        <button class="nav-btn" data-view="list">
-          <span class="nav-ico">≣</span> Liste des livres
-        </button>
-        <button class="nav-btn" data-view="borrow">
-          <span class="nav-ico">↷</span> Emprunter
-        </button>
-        <button class="nav-btn" data-view="return">
-          <span class="nav-ico">↶</span> Retourner
-        </button>
-        <button class="nav-btn" data-view="stats">
-          <span class="nav-ico">▤</span> Statistiques
-        </button>
-      </nav>
+      <div class="topnav-menu" id="topnavMenu">
+        <nav class="nav" id="mainNav">
+          <span class="nav-indicator" aria-hidden="true"></span>
+          <button class="nav-btn active" data-view="dashboard">
+            <span class="nav-ico">⌂</span> Tableau de bord
+          </button>
+          <button class="nav-btn" data-view="personal">
+            <span class="nav-ico">📚</span> Ma Bibliothèque
+          </button>
+          <button class="nav-btn" data-view="profile">
+            <span class="nav-ico">👤</span> Mon Profil
+          </button>
+          <button class="nav-btn" data-view="list">
+            <span class="nav-ico">≣</span> Liste des livres
+          </button>
+          <button class="nav-btn" data-view="borrow">
+            <span class="nav-ico">↷</span> Emprunter
+          </button>
+          <button class="nav-btn" data-view="return">
+            <span class="nav-ico">↶</span> Retourner
+          </button>
+          <button class="nav-btn" data-view="stats">
+            <span class="nav-ico">▤</span> Statistiques
+          </button>
+        </nav>
 
-      <div class="sidebar-footer">
+        <!-- Profil : avatar rond cliquable (nom en info-bulle) -> Mon Profil -->
+        <button class="sidebar-profile topnav-avatar" id="sidebarProfile" type="button" title="Mon Profil" hidden>
+          <span class="sidebar-avatar" id="sidebarAvatar">👤</span>
+          <span class="sidebar-profile-info" aria-hidden="true">
+            <strong id="sidebarName">Mon Profil</strong>
+            <span id="sidebarReadCount">0 livre lu</span>
+          </span>
+        </button>
+
         <button class="nav-btn auth-sidebar-btn" id="authSidebarBtn" type="button">
           <span class="nav-ico">👤</span> <span id="authSidebarBtnLabel">Se connecter</span>
         </button>
-        <p>Rangement des collections<br>ligne après ligne.</p>
       </div>
-    </aside>
+    </header>
 
     <!-- ---------- ZONE PRINCIPALE ---------- -->
     <main class="main">

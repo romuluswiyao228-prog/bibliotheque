@@ -159,6 +159,8 @@ function updateSidebarProfile() {
   const finishedCount = books.filter(b => allProg[b.id]?.isFinished || allProg[b.id]?.percent === 100).length;
   document.getElementById('sidebarAvatar').textContent = p.avatar || '\ud83d\udc64';
   document.getElementById('sidebarName').textContent = p.name || 'Mon Profil';
+  const profileBtn = document.getElementById('sidebarProfile');
+  if (profileBtn) profileBtn.title = p.name || 'Mon Profil';
   document.getElementById('sidebarReadCount').textContent = finishedCount + ' livre' + (finishedCount > 1 ? 's' : '') + ' lu' + (finishedCount > 1 ? 's' : '');
 }
 
@@ -511,6 +513,33 @@ document.getElementById("mainNav").addEventListener("click", (e) => {
   if (!btn) return;
   switchView(btn.dataset.view);
 });
+
+// ---------- Barre de navigation supérieure : menu déroulant (petits écrans) ----------
+const topnavEl = document.getElementById("topnav");
+const topnavBurger = document.getElementById("topnavBurger");
+function closeTopnavMenu() {
+  if (!topnavEl || !topnavEl.classList.contains("open")) return;
+  topnavEl.classList.remove("open");
+  if (topnavBurger) topnavBurger.setAttribute("aria-expanded", "false");
+}
+if (topnavEl && topnavBurger) {
+  topnavBurger.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = topnavEl.classList.toggle("open");
+    topnavBurger.setAttribute("aria-expanded", String(open));
+  });
+  topnavEl.addEventListener("click", (e) => {
+    if (e.target.closest(".nav-btn[data-view], #sidebarProfile, .auth-sidebar-btn")) {
+      closeTopnavMenu();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (topnavEl.classList.contains("open") && !e.target.closest("#topnav")) {
+      closeTopnavMenu();
+    }
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeTopnavMenu(); });
+}
 
 // ---------- Navigation mobile : barre basse + feuille « Plus » ----------
 const mobileBottomNav = document.getElementById("mobileBottomNav");
@@ -1679,7 +1708,7 @@ const _shelf3d = {
   reduced: false
 };
 
-const SHELF3D_GAP = 18; // doit correspondre au gap de .shelf3d-track / .shelf3d-set
+const SHELF3D_GAP = 26; // doit correspondre au gap de .shelf3d-track / .shelf3d-set
 
 function initShelf3D() {
   const stage = document.querySelector("#personalBooksGrid .shelf3d-stage");
@@ -1700,7 +1729,9 @@ function initShelf3D() {
   // le contenu décalé d'une période est strictement identique → boucle sans saut.
   const setW = setEl.offsetWidth || 400;
   const period = setW + SHELF3D_GAP;
-  const need = stageRect.width * 1.15 + period + 260;
+  // La diagonale doit couvrir toute la scène : diagonale + une période + marge
+  const diag = Math.hypot(stageRect.width, stageRect.height);
+  const need = diag + period + 220;
   let copies = Math.max(2, Math.ceil(need / period));
   const maxSets = Math.max(2, Math.floor(96 / Math.max(1, _shelf3d.books.length)));
   copies = Math.min(copies, maxSets);
@@ -1713,6 +1744,7 @@ function initShelf3D() {
   _shelf3d.scroll = ((_shelf3d.scroll || 0) % period + period) % period;
   _shelf3d.stageLeft = stageRect.left;
   _shelf3d.stageTop = stageRect.top;
+  _shelf3d.stageW = stageRect.width;
   _shelf3d.stageH = stageRect.height;
   _shelf3d.rowW = track.scrollWidth || stageRect.width;
   _shelf3d.last = 0;
@@ -1769,7 +1801,9 @@ function initShelf3D() {
       _shelf3d.hoverPause = false;
     }
   });
-  stage.addEventListener("touchstart", () => { _shelf3d.touchPause = true; }, { passive: true });
+  stage.addEventListener("touchstart", (e) => {
+    if (e.target.closest(".shelf3d-book")) _shelf3d.touchPause = true;
+  }, { passive: true });
 
   // Défilement manuel (drag) — seul mode si prefers-reduced-motion
   let dragX = 0, dragScroll = 0, dragging = false;
@@ -1880,9 +1914,15 @@ function shelf3dTick(now) {
     el._lift = (el._lift || 0) + el._vel * dt;
     const l = Math.max(0, Math.min(1.2, el._lift));
 
+    // Échelle de base : les livres du centre sont plus grands, ceux des
+    // extrémités (hors-champ) plus petits — accentue la perspective.
+    const half = _shelf3d.stageW / 2 || 1;
+    const edge = Math.min(1, Math.abs(bx - half) / half);
+    const baseScale = 1 - edge * 0.22;
+
     el.style.transform =
       `translateY(${-l * 42}px) translateZ(${l * 150}px) ` +
-      `rotateX(${10 - l * 6}deg) rotateY(${-25 + l * 20}deg) scale(${1 + l * 0.14})`;
+      `rotateX(${10 - l * 6}deg) rotateY(${-25 + l * 20}deg) scale(${baseScale * (1 + l * 0.14)})`;
   }
 
   // Le défilement automatique entretient la boucle en permanence.
@@ -2586,11 +2626,9 @@ function escapeAttr(str) {
    19) PROFIL — ÉVÉNEMENTS
    --------------------------------------------------------------------- */
 
-// Clic sur la mini-carte sidebar -> aller sur le profil
-document.getElementById('sidebarProfile').addEventListener('click', (e) => {
-  if (e.target.closest('.sidebar-profile-edit-btn')) {
-    switchView('profile');
-  }
+// Clic sur l'avatar de la barre du haut -> aller sur le profil
+document.getElementById('sidebarProfile').addEventListener('click', () => {
+  switchView('profile');
 });
 
 // Emoji presets
@@ -2671,9 +2709,11 @@ function updateNavIndicator() {
   const nav = document.getElementById("mainNav");
   const ind = nav ? nav.querySelector(".nav-indicator") : null;
   const active = nav ? nav.querySelector(".nav-btn.active") : null;
-  if (!ind || !active) return;
-  if (window.innerWidth <= 900) { ind.style.opacity = "0"; return; }
+  if (!ind) return;
+  if (!active || window.innerWidth <= 1200) { ind.style.opacity = "0"; return; }
+  ind.style.left = active.offsetLeft + "px";
   ind.style.top = active.offsetTop + "px";
+  ind.style.width = active.offsetWidth + "px";
   ind.style.height = active.offsetHeight + "px";
   ind.style.opacity = "1";
 }
@@ -3198,6 +3238,9 @@ function showAuthNotice(msg) {
 /** Met à jour le bouton sidebar : « Se connecter » ou « Nom · Se déconnecter » */
 function updateAuthButton() {
   if (!authSidebarBtnLabel) return;
+  // L'avatar n'apparaît que pour un utilisateur connecté
+  const avatarBtn = document.getElementById("sidebarProfile");
+  if (avatarBtn) avatarBtn.hidden = !_authUser;
   if (_authUser) {
     authSidebarBtnLabel.textContent = (_authDisplayName || "Mon compte") + " · Se déconnecter";
     authSidebarBtn.title = "Se déconnecter";

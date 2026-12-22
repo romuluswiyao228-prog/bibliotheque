@@ -79,7 +79,7 @@ input, select { font-family: var(--font-body); }
 
 .app {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: 1fr;
   min-height: 100vh;
 }
 
@@ -143,7 +143,7 @@ input, select { font-family: var(--font-body); }
   background: var(--color-accent);
   border-radius: 10px;
   opacity: 0;
-  transition: top 0.32s cubic-bezier(0.3, 0.8, 0.3, 1), height 0.32s cubic-bezier(0.3, 0.8, 0.3, 1), opacity 0.2s ease;
+  transition: top 0.32s cubic-bezier(0.3, 0.8, 0.3, 1), left 0.32s cubic-bezier(0.3, 0.8, 0.3, 1), width 0.32s cubic-bezier(0.3, 0.8, 0.3, 1), height 0.32s cubic-bezier(0.3, 0.8, 0.3, 1), opacity 0.2s ease;
   pointer-events: none;
   z-index: 0;
 }
@@ -192,7 +192,7 @@ input, select { font-family: var(--font-body); }
 
 /* ---------- MAIN ---------- */
 .main {
-  padding: 32px 40px 60px;
+  padding: calc(64px + 24px) 40px 60px;
   min-width: 0;
 }
 
@@ -1606,7 +1606,7 @@ input, select { font-family: var(--font-body); }
   }
   .nav { flex-direction: row; flex-wrap: wrap; }
   .sidebar-footer { display: none; }
-  .main { padding: 24px 18px 48px; }
+  .main { padding: calc(64px + 16px) 18px 48px; }
   .form-grid { grid-template-columns: 1fr; }
   .reader-window { width: 100vw; height: 100vh; border-radius: 0; }
   .reader-toc-sidebar {
@@ -2540,7 +2540,7 @@ input, select { font-family: var(--font-body); }
   .app { grid-template-columns: 1fr; }
   .sidebar { display: none; }
   .main {
-    padding: 18px 14px calc(96px + env(safe-area-inset-bottom));
+    padding: calc(64px + 14px) 14px calc(96px + env(safe-area-inset-bottom));
     min-width: 0;
   }
 
@@ -2936,13 +2936,28 @@ input, select { font-family: var(--font-body); }
   display: block;
 }
 
-/* Scène pleine largeur/hauteur, sans carte : transparente, seule la rangée 3D est visible */
+/* La rangée 3D occupe toute la largeur : on retire le chrome de la carte
+   .panel uniquement pour ce panneau (filtres et recherche conservés). */
+.panel:has(.shelf3d-stage) {
+  background: none;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.panel:has(.shelf3d-stage) .panel-head {
+  padding: 0 4px;
+  margin-bottom: 10px;
+}
+
+/* Scène pleine largeur, sans carte : transparente, seule la rangée 3D est visible */
 .shelf3d-stage {
   position: relative;
-  height: clamp(400px, 56vh, 620px);
+  height: max(560px, calc(100dvh - 220px));
   overflow: hidden;
   perspective: 1400px;
-  perspective-origin: 50% 55%;
+  perspective-origin: 50% 50%;
   touch-action: pan-y;
 }
 
@@ -2965,39 +2980,41 @@ input, select { font-family: var(--font-body); }
   user-select: none;
 }
 
-/* Rangée en diagonale : départ en bas à droite, sortie en haut à gauche.
+/* Rangée en diagonale centrée sur la scène : le milieu de la série passe
+   par le centre ; les extrémités sortent en bas à droite et en haut à gauche.
    .shelf3d-track est translée en X par le JS (défilement en boucle) ;
    la rotation de .shelf3d-row transforme ce déplacement en diagonale. */
 .shelf3d-row {
   position: absolute;
-  right: -60px;
-  bottom: 40px;
+  left: 50%;
+  top: 50%;
   display: flex;
-  transform: rotate(14deg);
+  transform: translate(-50%, -50%) rotate(16deg);
   transform-style: preserve-3d;
   z-index: 1;
 }
 
 .shelf3d-track {
   display: flex;
-  gap: 18px;
+  gap: 26px;
   transform-style: preserve-3d;
   will-change: transform;
 }
 
 .shelf3d-set {
   display: flex;
-  gap: 18px;
+  gap: 26px;
   transform-style: preserve-3d;
 }
 
-/* Un volume 3D : couverture + dos + tranche. --t = épaisseur du livre. */
+/* Un volume 3D : couverture + dos + tranche. --t = épaisseur du livre.
+   Ratio couverture 2:3 (hauteur = 1,5 × largeur). */
 .shelf3d-book {
   position: relative;
   flex: 0 0 auto;
-  width: 118px;
-  height: 176px;
-  --t: 16px;
+  width: clamp(160px, 18vw, 280px);
+  aspect-ratio: 2 / 3;
+  --t: 22px;
   transform-style: preserve-3d;
   will-change: transform;
   cursor: pointer;
@@ -3142,11 +3159,11 @@ input, select { font-family: var(--font-body); }
   border-radius: 4px;
 }
 
-/* Mobile : scène un peu plus compacte */
+/* Mobile : scène et livres adaptés à la hauteur d'écran */
 @media (max-width: 640px) {
-  .shelf3d-stage { height: clamp(340px, 48vh, 460px); }
-  .shelf3d-book { width: 92px; height: 138px; --t: 13px; }
-  .shelf3d-row { right: -30px; bottom: 26px; }
+  .shelf3d-stage { height: max(440px, calc(100dvh - 240px)); }
+  .shelf3d-book { width: clamp(120px, 30vw, 170px); --t: 16px; }
+  .shelf3d-row { transform: translate(-50%, -50%) rotate(14deg); }
   .shelf3d-fav { width: 26px; height: 26px; font-size: 14px; }
 }
 
@@ -3154,4 +3171,139 @@ input, select { font-family: var(--font-body); }
 @media (prefers-reduced-motion: reduce) {
   .shelf3d-book { will-change: auto; }
   .shelf3d-track { will-change: auto; }
+}
+
+/* =========================================================================
+   BARRE DE NAVIGATION SUPÉRIEURE (préfixe topnav-)
+   ========================================================================= */
+.topnav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40; /* sous .modal-overlay (50), .reader-overlay (100), bottom-nav (70) */
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+  background: var(--color-primary);
+  color: #EFE8D8;
+  box-shadow: 0 2px 14px rgba(20, 39, 34, 0.20);
+}
+
+.topnav .brand { flex-shrink: 0; }
+.topnav .brand-text small { display: none; }
+
+/* Sur écran large, .topnav-menu est "transparent" : ses enfants
+   (nav, profil, bouton connexion) deviennent des items flex de .topnav. */
+.topnav-menu { display: contents; }
+
+.topnav .nav {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0;
+  margin: 0 4px;
+  flex-shrink: 0; /* ne jamais laisser les liens déborder sous le profil */
+}
+.topnav .nav-btn {
+  padding: 8px 9px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.topnav .nav-btn:hover { transform: none; }
+
+/* Avatar rond 32 px à droite (nom en info-bulle, pas de texte dans la barre) */
+.topnav .topnav-avatar {
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.topnav .topnav-avatar .sidebar-avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 17px;
+  border-width: 1.5px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.topnav .topnav-avatar .sidebar-profile-info { display: none; }
+.topnav .topnav-avatar[hidden] { display: none; }
+.topnav .topnav-avatar:hover { background: rgba(255, 255, 255, 0.12); }
+.topnav .auth-sidebar-btn {
+  width: auto;
+  margin-bottom: 0;
+  flex-shrink: 0;
+}
+
+/* Bouton menu (mobile / petits écrans) */
+.topnav-burger {
+  display: none;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  background: transparent;
+  color: #EFE8D8;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+.topnav-burger:hover { background: rgba(255, 255, 255, 0.08); }
+
+/* ---- Petits écrans : la barre se réduit à nom + bouton menu ---- */
+@media (max-width: 1200px) {
+  .topnav { padding: 0 14px; gap: 8px; }
+  .topnav-burger { display: grid; }
+  .topnav .brand-text strong { font-size: 16px; }
+  .topnav-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 10px 14px 16px;
+    background: var(--color-primary);
+    box-shadow: 0 16px 30px rgba(20, 39, 34, 0.32);
+    max-height: calc(100dvh - 64px);
+    overflow-y: auto;
+  }
+  .topnav.open .topnav-menu { display: flex; }
+  .topnav.open .nav {
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 2px;
+    margin: 0;
+    width: 100%;
+  }
+  .topnav.open .nav-btn { width: 100%; text-align: left; }
+  .topnav.open .topnav-avatar:not([hidden]) {
+    width: 100%;
+    height: auto;
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.07);
+  }
+  .topnav.open .topnav-avatar .sidebar-avatar { width: 34px; height: 34px; }
+  .topnav.open .sidebar-profile-info { display: block; }
+  .topnav.open .sidebar-profile-info strong { color: #FDFAF3; }
+  .topnav.open .sidebar-profile-info span { color: #9FB5AC; }
+  .topnav.open .auth-sidebar-btn { width: 100%; margin: 6px 0 0; }
 }
